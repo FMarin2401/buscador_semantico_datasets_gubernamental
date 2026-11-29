@@ -19,14 +19,14 @@ El diagrama de despliegue está en la página «Despliegue en Azure» del DAR: [
 | Container App | `app-buscador-datos` | 1 vCPU, 2 GiB, de 0 a 1 réplica, ingress HTTPS externo al puerto 8000, sondas de startup, readiness y liveness |
 | Entorno de Container Apps | `env-buscador` | Modo WorkloadProfiles, perfil Consumption (admite dominio propio y certificado administrado) |
 | PostgreSQL Flexible Server | `psql-buscador-1924051` | PostgreSQL 16, Burstable B1ms, 32 GB, respaldo de 7 días, sin alta disponibilidad ni respaldo geo-redundante; base `portal_datos` |
-| Container Registry | `acrportaldatos6462` | Nivel Basic; repositorio `portal-datos-leon` (etiquetas `v5` a `v9`) |
+| Container Registry | `acrportaldatos6462` | Nivel Basic, sin usuario administrador (el Container App descarga con su identidad administrada); repositorio `portal-datos-leon` (etiquetas `v5` a `v10`) |
 | Log Analytics | `workspace-rgportaldatosCgMw` | Logs del entorno (lo creó Azure con nombre aleatorio) |
 | Presupuesto | `presupuesto-buscador-mensual` | 10 USD al mes sobre la suscripción, alertas por correo al 50, 75 y 90 % |
 | Rol | Lector (*Reader*) | Profesor de la materia, con alcance en el grupo de recursos |
 
 **Convención de nombres y etiquetas (Tema 8).** Los recursos llevan las etiquetas `alumno=192405-1`, `curso=ingsw-2026`, `ambiente=dev` y `proyecto=buscador-semantico`. El servidor de PostgreSQL sigue el patrón `psql-<proyecto>-<matrícula>`. El grupo, el registro y el entorno se crearon antes de que se viera la convención y Azure no permite renombrarlos; recrearlos implicaría mover el dominio y el certificado, así que se conservaron y se etiquetaron.
 
-**Seguridad en la nube.** Los secretos (`secret-key`, `admin-password`, `database-url`) viven como secretos del Container App y se referencian con `secretRef`; nunca están en la imagen ni en el repositorio. PostgreSQL solo acepta conexiones de servicios de Azure y de la IP del administrador, con SSL obligatorio. CORS acepta solo el dominio público. El ingress no permite HTTP: redirige a HTTPS.
+**Seguridad en la nube.** Los secretos (`secret-key`, `admin-password`, `database-url`) viven como secretos del Container App y se referencian con `secretRef`; nunca están en la imagen ni en el repositorio. La aplicación se conecta a PostgreSQL con `portal_app`, que solo entra a `portal_datos` y no tiene privilegios de servidor, y descarga su imagen con una identidad administrada con el rol `AcrPull`; el usuario administrador del registro está desactivado (SC-007). PostgreSQL solo acepta conexiones de servicios de Azure y de la IP del administrador, con SSL obligatorio. CORS acepta solo el dominio público. El ingress no permite HTTP: redirige a HTTPS. El contenedor corre sin root (SC-002). Detalle en [`docs/seguridad.md`](../docs/seguridad.md).
 
 ## Scripts
 
@@ -47,9 +47,10 @@ az extension add --name containerapp --upgrade
 export SECRET_KEY=$(python3 -c "import secrets; print(secrets.token_urlsafe(48))")
 export ADMIN_USER=<usuario del panel>
 export ADMIN_PASSWORD=<contraseña del panel>
-export POSTGRES_PASSWORD=<contraseña de PostgreSQL>
+export POSTGRES_PASSWORD=<contraseña del administrador de PostgreSQL>
+export APP_DB_PASSWORD=<contraseña de portal_app>
 export IP_ADMIN=$(curl -s https://api.ipify.org)
-azure/crear_infraestructura.sh v9
+azure/crear_infraestructura.sh v10
 ```
 
 Después falta el dominio propio, que es manual porque depende del DNS (en este proyecto, Cloudflare con el proxy apagado): un `CNAME` hacia el FQDN del Container App, un `TXT asuid.<subdominio>` con el código de verificación y `az containerapp hostname add` + `bind` con certificado administrado.
@@ -58,7 +59,7 @@ Después falta el dominio propio, que es manual porque depende del DNS (en este 
 
 ```bash
 azure/desplegar.sh v10            # construye, sube, despliega y verifica
-azure/desplegar.sh --sin-construir v9   # volver a la versión anterior
+azure/desplegar.sh --sin-construir v9   # volver a la versión anterior (antes de las correcciones de seguridad)
 ```
 
 `az containerapp update --image` solo cambia la imagen: sondas, escala, variables, secretos y dominio se conservan. Las migraciones de Alembic se aplican solas al arrancar la nueva revisión.
@@ -69,7 +70,7 @@ azure/desplegar.sh --sin-construir v9   # volver a la versión anterior
 azure/verificar.sh
 ```
 
-Resultado del 2026-11-28 con `v9`: las 9 verificaciones en `OK`.
+Resultado del 2026-11-28 con `v10`: las 9 verificaciones en `OK`.
 
 ## Costos
 

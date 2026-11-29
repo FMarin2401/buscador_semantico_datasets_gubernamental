@@ -110,8 +110,9 @@ DESCRIPCION_API = """
 API del Portal de Datos Abiertos del Municipio de León: búsqueda semántica de datasets, descarga en varios formatos,
 buzón ciudadano, reportes de problemas (SC-001) y administración del catálogo.
 
-**Cómo probar los endpoints protegidos desde esta página:** ejecuta primero `POST /api/login` (con los valores de
-`.env.example`: `admin_leon` / `Admin_Leon_2026`). El navegador guarda la cookie de sesión y la envía en las pruebas
+**Cómo probar los endpoints protegidos desde esta página:** ejecuta primero `POST /api/login` con el usuario
+administrador que definiste en `ADMIN_USER` y `ADMIN_PASSWORD` de tu `.env` (en una instalación local, los de
+`.env.example`). El navegador guarda la cookie de sesión y la envía en las pruebas
 siguientes. Los endpoints con candado la requieren; algunos además exigen rol de administrador (403 si no lo es).
 
 **Seguridad:** JWT en cookie HttpOnly (30 min), contraseñas con Argon2, validación de entradas con Pydantic (422),
@@ -162,14 +163,17 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origenes_permitidos,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    # SC-004: solo los métodos y cabeceras que usa el frontend (la sesión viaja en cookie, no en Authorization)
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type"],
 )
 
 # --- MIDDLEWARE DE SEGURIDAD HTTP ---
 
 # Swagger (/docs) y ReDoc (/redoc) los genera FastAPI con un script inline y recursos de CDN.
 # Solo en esas páginas se permite: muestran la documentación de la API, nunca contenido escrito por usuarios.
+PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+
 RUTAS_DOCUMENTACION_API = {"/docs", "/docs/oauth2-redirect", "/redoc"}
 CSP_DOCUMENTACION_API = (
     "default-src 'self'; "
@@ -178,7 +182,8 @@ CSP_DOCUMENTACION_API = (
     "img-src 'self' data: https://fastapi.tiangolo.com https://cdn.redoc.ly; "
     "font-src 'self' https://fonts.gstatic.com; "
     "worker-src 'self' blob:; " # ReDoc procesa la especificación en un web worker
-    "connect-src 'self';"
+    "connect-src 'self'; "
+    "frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none';"
 )
 
 @app.middleware("http")
@@ -190,6 +195,10 @@ async def agregar_cabeceras_seguridad(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    # SC-004: el portal no usa cámara, micrófono, ubicación ni pagos; y sus recursos no se comparten con otros sitios
+    response.headers["Permissions-Policy"] = PERMISSIONS_POLICY
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     
     # Content-Security-Policy (CSP)
     if request.url.path in RUTAS_DOCUMENTACION_API:
@@ -203,7 +212,9 @@ async def agregar_cabeceras_seguridad(request: Request, call_next):
             "style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; "
             "font-src 'self'; "
-            "connect-src 'self';"
+            "connect-src 'self'; "
+            # Directivas que no heredan de default-src: nadie puede enmarcar el portal ni redirigir formularios
+            "frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none';"
         )
     response.headers["Content-Security-Policy"] = csp
     

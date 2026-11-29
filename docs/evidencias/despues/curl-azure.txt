@@ -1,0 +1,29 @@
+# Comprobaciones en Azure (v10) — 2026-11-29 03:40 UTC
+
+$ curl -s -i https://buscador.frankmarincas.dev/api/admin/reportes   # endpoint protegido sin sesión
+HTTP/2 401 
+{"detail":"No se encontró la sesión activa"}
+
+$ curl -s -D - -o /dev/null https://buscador.frankmarincas.dev/   # cabeceras de la página de inicio (GET; con -I la página responde 405 porque solo admite GET)
+HTTP/2 200 
+content-length: 5103
+content-type: text/html; charset=utf-8
+x-frame-options: DENY
+x-content-type-options: nosniff
+strict-transport-security: max-age=31536000; includeSubDomains
+referrer-policy: strict-origin-when-cross-origin
+permissions-policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+content-security-policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/chart.js@4.5.1/; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none';
+
+
+$ curl -s -o /dev/null -w "%{http_code}" http://buscador.frankmarincas.dev   # HTTP sin cifrar
+301
+
+$ az containerapp show -n app-buscador-datos -g rg-portal-datos --query properties.configuration.ingress.external
+true
+$ az acr show -n acrportaldatos6462 --query adminUserEnabled
+false
+$ az containerapp show ... --query "properties.configuration.registries[0].identity"
+system

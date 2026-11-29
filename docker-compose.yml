@@ -55,7 +55,7 @@ services:
     build: ./frontend
     restart: unless-stopped
     ports:
-      - "${PUERTO_WEB:-8080}:80"
+      - "${PUERTO_WEB:-8080}:8080" # nginx sin privilegios escucha en 8080 dentro del contenedor (SC-002)
     depends_on:
       api:
         condition: service_healthy

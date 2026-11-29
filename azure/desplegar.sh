@@ -35,4 +35,13 @@ fi
 az containerapp update -g "$GRUPO" -n "$APP" --image "$IMAGEN" \
   --query "{revision:properties.latestRevisionName, imagen:properties.template.containers[0].image}" -o table
 
+# Mientras la revisión nueva carga el modelo, la anterior sigue atendiendo: se espera a que la nueva quede lista
+# (latestReadyRevisionName) para que verificar.sh compruebe esta versión y no la anterior
+NUEVA=$(az containerapp show -g "$GRUPO" -n "$APP" --query properties.latestRevisionName -o tsv)
+echo "Esperando a que ${NUEVA} quede lista..."
+for _ in $(seq 1 40); do
+  [ "$(az containerapp show -g "$GRUPO" -n "$APP" --query properties.latestReadyRevisionName -o tsv)" = "$NUEVA" ] && break
+  sleep 15
+done
+
 "$(dirname "$0")/verificar.sh"

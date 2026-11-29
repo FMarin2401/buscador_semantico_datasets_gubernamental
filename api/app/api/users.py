@@ -30,7 +30,7 @@ class ListaUsuarios(BaseModel):
     usuarios: list[UsuarioResumen]
 
     model_config = ConfigDict(json_schema_extra={"examples": [{"usuarios": [
-        {"id": 1, "username": "admin_leon", "rol": "admin"},
+        {"id": 1, "username": "funcionario_admin", "rol": "admin"},
         {"id": 2, "username": "jperez", "rol": "editor"},
     ]}]})
 

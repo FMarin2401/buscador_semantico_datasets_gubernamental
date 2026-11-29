@@ -15,7 +15,9 @@ CARPETA = Path(__file__).resolve().parent
 def main():
     salida = Path(sys.argv[1])
     salida.mkdir(parents=True, exist_ok=True)
-    entorno = Environment(loader=FileSystemLoader(CARPETA))
+    # Autoescape como en FastAPI (Jinja2Templates): hoy las plantillas no reciben texto de usuarios, pero si algún día
+    # lo hacen, se escapa por omisión (SC-004)
+    entorno = Environment(loader=FileSystemLoader(CARPETA), autoescape=True)
 
     for plantilla in sorted(CARPETA.glob("*.html")):
         if plantilla.name == "base.html": # Solo la heredan las demás páginas
