@@ -39,6 +39,7 @@ db/objetos_bd.sql       Índice y vista de PostgreSQL con su justificación
 docs/                   Documentación técnica, solicitudes_cambio.md, entrega/ (DDA, Diseño de API, diagramas)
 docker-compose.yml      db + api + frontend; solo frontend publica puerto (8080)
 Dockerfile.azure        Imagen de un solo contenedor (API + frontend) para Azure; la base es el PostgreSQL de DATABASE_URL
+azure/                  Despliegue en Azure: config.sh (nombres y etiquetas), crear_infraestructura, desplegar, gobierno, verificar
 ```
 
 ## Comandos frecuentes
@@ -52,6 +53,8 @@ docker compose exec api pytest            # Pruebas (base temporal, no toca los 
 docker compose exec db psql -U portal -d portal_datos   # Consola de PostgreSQL
 docker compose down -v                    # Borrar todo y volver a los datos de ejemplo
 python3 docs/entrega/armar_entrega.py     # Armar la carpeta de entrega 00–08 (con la app levantada)
+azure/desplegar.sh vN                     # Publicar la versión vN en Azure (construye, sube, despliega y verifica)
+azure/verificar.sh                        # Comprobar el despliegue público
 
 # Sin Docker (desde api/, con el venv de la raíz: source ../env/bin/activate)
 uvicorn app.main:app --reload             # http://localhost:8000 con SQLite y el frontend
@@ -69,7 +72,8 @@ python scripts/migrate_chroma.py --simular
 - **Errores:** `HTTPException` con `detail` en texto legible (el frontend lo muestra tal cual). Errores internos: `logger.exception(...)` y un mensaje genérico al cliente.
 - **Endpoints que generan embeddings** son `def`, no `async def` (FastAPI los corre en un threadpool y no bloquean las búsquedas).
 - **Valores acotados** (`rol`, `categoria`, `tipo`, `estado`): `Literal` en Pydantic **y** `CHECK` en la base. Las categorías oficiales viven solo en `app/catalogo.py`.
-- **Bitácora:** toda acción administrativa llama a `registrar_evento_auditoria(db, usuario, accion, detalles)` antes del `db.commit()` del cambio.
+- **Bitácora:** toda acción administrativa llama a `registrar_evento_auditoria(db, usuario, accion, detalles)` antes del `db.commit()` del cambio. Los eventos de seguridad (logins, 401, 403) van al logger `seguridad` con `registrar_evento_seguridad`, nunca con contraseñas ni tokens.
+- **Seguridad:** los contenedores no corren como root; toda corrección de acceso lleva pruebas de 401 y 403; cualquier dependencia nueva o actualizada se revisa con pip-audit/Trivy. Los escaneos se repiten con `docs/evidencias/escanear.sh` y sus decisiones viven en `docs/seguridad.md`.
 - **Catálogo:** ChromaDB es el índice; la tabla `datasets` es su copia relacional. Cualquier alta, edición o baja actualiza las dos (ver `manipulate_datasets.py`).
 - **Frontend:** sin JavaScript inline (la CSP lo bloquea); todo texto dinámico pasa por `escaparHTML`/`escaparAtributo`; estados de carga, vacío y error en cada tabla; botones `.btn-primary` (principal) y `.btn-outline`/`.btn-secondary` (secundarios).
 - **Pruebas:** en `api/tests/`, con los fixtures `como_admin`, `como_editor`, `sin_sesion`, `sesion(rol)` y `dataset`. Cada regla de negocio nueva lleva su prueba negativa.
@@ -91,5 +95,11 @@ python scripts/migrate_chroma.py --simular
 | Folio | Cambio | Estado | Dónde vive |
 |---|---|---|---|
 | SC-001 | Reportar problemas en un dataset: el ciudadano reporta desde la ficha; el panel atiende con estados `abierto → en_revision → resuelto` (no retrocede; reabrir un resuelto da `409`) | Implementada | BD: tablas `reportes_dataset` y `datasets`, índice `ix_reportes_estado_fecha`, vista `v_resumen_datasets` (migración `0002`). API: `app/api/reportes.py`. Front: ficha en `explorar_datos.html`/`js/busqueda.js` y pestaña «Reportes» en `admin.html`/`js/admin.js`. Pruebas: `tests/test_reportes.py` |
+| SC-002 | Contenedores sin root (API `app` UID 10001, frontend `nginx-unprivileged`), `HEALTHCHECK` y pruebas fuera de la imagen de Azure | Implementada | `api/Dockerfile`, `Dockerfile.azure`, `frontend/Dockerfile`, `docker-compose.yml` (8080 interno) |
+| SC-003 | Dependencias con vulnerabilidades actualizadas a su versión corregida | Implementada | `api/requirements.txt`; quedan las de chromadb (aceptadas en `docs/seguridad.md`) |
+| SC-004 | Cabeceras (`Permissions-Policy`, COOP, CORP, CSP completa, `Server` sin versión) y CORS explícito | Implementada | `app/main.py` y `frontend/nginx.conf` (mismas cabeceras), `render.py`. Pruebas: `tests/test_seguridad.py` |
+| SC-005 | Registro de eventos de seguridad (logins, 401, 403) sin contraseñas ni tokens | Implementada | `app/api/auth.py` (`registrar_evento_seguridad`). Pruebas: `tests/test_seguridad.py` |
+| SC-006 | Documentación pública sin credenciales; `.env.example` con usuario local | Implementada | Ejemplos de `app/main.py` y routers. Prueba: `tests/test_seguridad.py` |
+| SC-007 | Menor privilegio en Azure: usuario `portal_app` en PostgreSQL e identidad administrada para el registro | Implementada | Azure; `azure/crear_infraestructura.sh` |
 
 Al implementar una SC nueva: rama propia, migración si toca la base, endpoints documentados, pruebas negativas de sus reglas, pantallas con estados vacío y de error, y registro aquí y en `docs/solicitudes_cambio.md`.

@@ -1,3 +1,4 @@
+import logging
 import os
 from datetime import datetime, timedelta, timezone
 import jwt
@@ -9,12 +10,26 @@ from sqlalchemy.orm import Session
 
 from app.db_core.connection import get_db
 from app.db_core.models import UsuarioModel
-from app.limiter import limiter
+from app.limiter import limiter, obtener_ip_cliente
 from app.api.esquemas import MensajeRespuesta, ERROR_401, ERROR_429, error
 from app.security import verificar_password
 
 router = APIRouter(tags=["Autenticación"])
 load_dotenv()
+
+# SC-005 (OWASP A09): los intentos de acceso fallidos y los rechazos 401/403 quedan en el log (consola y
+# logs/auditoria.log) para poder detectar ataques de fuerza bruta o de escalamiento. Nunca se registra la
+# contraseña ni el token.
+logger_seguridad = logging.getLogger("seguridad")
+
+
+def registrar_evento_seguridad(evento: str, request: Request, usuario: str | None = None, nivel: int = logging.WARNING):
+    # Sin saltos de línea: un usuario con "\n" no podría inventar líneas falsas en el log
+    usuario_limpio = (usuario or "-").replace("\r", " ").replace("\n", " ")[:50]
+    logger_seguridad.log(
+        nivel, f"seguridad: evento={evento} usuario={usuario_limpio} ip={obtener_ip_cliente(request)} "
+        f"metodo={request.method} ruta={request.url.path}"
+    )
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
@@ -36,9 +51,10 @@ esquema_cookie = APIKeyCookie(
 )
 
 
-def verificar_token(token: str | None = Depends(esquema_cookie)) -> str:
+def verificar_token(request: Request, token: str | None = Depends(esquema_cookie)) -> str:
     """Verifica la validez del token JWT almacenado en la cookie HTTP-only."""
     if not token:
+        registrar_evento_seguridad("acceso_sin_sesion", request)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="No se encontró la sesión activa",
@@ -48,6 +64,7 @@ def verificar_token(token: str | None = Depends(esquema_cookie)) -> str:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         usuario: str = payload.get("sub")
         if usuario is None:
+            registrar_evento_seguridad("token_sin_usuario", request)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Credenciales inválidas",
@@ -55,6 +72,7 @@ def verificar_token(token: str | None = Depends(esquema_cookie)) -> str:
             )
         return usuario
     except jwt.InvalidTokenError: # Incluye token expirado, firma inválida y token mal formado
+        registrar_evento_seguridad("token_invalido", request)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token expirado o inválido",
@@ -62,9 +80,10 @@ def verificar_token(token: str | None = Depends(esquema_cookie)) -> str:
         )
 
 
-def requiere_admin(usuario: str = Depends(verificar_token), db: Session = Depends(get_db)) -> str:
+def requiere_admin(request: Request, usuario: str = Depends(verificar_token), db: Session = Depends(get_db)) -> str:
     u = db.query(UsuarioModel).filter(UsuarioModel.username == usuario).first()
     if not u or u.rol != "admin":
+        registrar_evento_seguridad("acceso_denegado_rol", request, usuario)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Acceso denegado: se requiere rol de administrador."
@@ -76,14 +95,14 @@ class CredencialesAdmin(BaseModel):
     usuario: str = Field(..., max_length=50)
     password: str = Field(..., max_length=128) # Evita contraseñas enormes que solo gastan CPU al calcular el hash
 
-    model_config = ConfigDict(json_schema_extra={"examples": [{"usuario": "admin_leon", "password": "Admin_Leon_2026"}]})
+    model_config = ConfigDict(json_schema_extra={"examples": [{"usuario": "funcionario_admin", "password": "<tu contraseña>"}]})
 
 
 class UsuarioActual(BaseModel):
     username: str
     rol: str = Field(description="admin | editor")
 
-    model_config = ConfigDict(json_schema_extra={"examples": [{"username": "admin_leon", "rol": "admin"}]})
+    model_config = ConfigDict(json_schema_extra={"examples": [{"username": "funcionario_admin", "rol": "admin"}]})
 
 
 @router.post(
@@ -93,7 +112,7 @@ class UsuarioActual(BaseModel):
     description=(
         "Valida usuario y contraseña y guarda un JWT de 30 minutos en la cookie HttpOnly `access_token` "
         "(no se devuelve en el cuerpo, así un script inyectado no puede leerlo). Límite: 5 intentos por minuto por IP. "
-        "Con los valores de `.env.example`: usuario `admin_leon`, contraseña `Admin_Leon_2026`."
+        "Usa el administrador definido en `ADMIN_USER` y `ADMIN_PASSWORD` de tu `.env`."
     ),
     responses={401: error("Usuario o contraseña incorrectos", "Usuario o contraseña incorrectos"), 429: ERROR_429},
 )
@@ -108,6 +127,7 @@ def login_admin(request: Request, response: Response, credenciales: Credenciales
     )
 
     if not es_valida:
+        registrar_evento_seguridad("login_fallido", request, credenciales.usuario)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario o contraseña incorrectos"
@@ -118,6 +138,7 @@ def login_admin(request: Request, response: Response, credenciales: Credenciales
         usuario_db.password_hash = hash_nuevo
         db.commit()
 
+    registrar_evento_seguridad("login_exitoso", request, usuario_db.username, nivel=logging.INFO)
     tiempo_expiracion = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     expira_en = datetime.now(timezone.utc) + tiempo_expiracion
 

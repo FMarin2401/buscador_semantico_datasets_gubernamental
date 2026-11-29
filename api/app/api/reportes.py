@@ -79,7 +79,7 @@ class ReporteDetalle(BaseModel):
         "estado": "en_revision",
         "fecha_creacion": "2026-11-01T18:30:00",
         "fecha_actualizacion": "2026-11-01T19:05:00",
-        "atendido_por": "admin_leon",
+        "atendido_por": "funcionario_admin",
     }]})
 
 

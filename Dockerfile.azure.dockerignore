@@ -14,3 +14,7 @@ api/eval/
 docs/
 db/
 *.pdf
+# SC-002: la imagen de producción no lleva las pruebas
+api/tests/
+api/pytest.ini
+api/.pytest_cache/

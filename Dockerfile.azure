@@ -8,6 +8,8 @@ FROM python:3.12-slim
 # Evitar que Python escriba archivos .pyc y forzar salida de logs inmediata en consola
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+# El modelo se guarda en una carpeta de la app y no en /root/.cache, que el usuario sin privilegios no puede leer
+ENV HF_HOME=/app/.cache/huggingface
 
 WORKDIR /app
 
@@ -26,17 +28,30 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 # Precargar el modelo de Hugging Face en la imagen para arranque inmediato
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('intfloat/multilingual-e5-small')"
+ENV HF_HUB_OFFLINE=1
 
 # Código de la API y frontend (FastAPI renderiza las plantillas desde /app/frontend, ver api/app/api/pages.py).
 # Sin volumen en Azure, la ChromaDB y los CSV que se copian de api/data son los datasets que sirve la app.
 COPY api/ .
 COPY frontend/ frontend/
 
+# SC-002: usuario sin privilegios. El código es de root (solo lectura para la app); la app solo escribe en data/
+# (ChromaDB abre su SQLite en modo escritura y los CSV publicados) y logs/. El modelo
+# queda de root y legible: HF_HUB_OFFLINE evita que Hugging Face intente escribir o descargar al arrancar.
+RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
+    && mkdir -p data/chroma_db data/raw logs \
+    && chown -R app:app data logs
+USER app
+
 # Exponer el puerto de FastAPI
 EXPOSE 8000
+
+# Azure Container Apps usa sus propias sondas (azure/plantilla_app.yaml); esta sirve al ejecutar la imagen con Docker
+HEALTHCHECK --interval=10s --timeout=5s --start-period=180s --retries=6 \
+    CMD curl -fsS http://localhost:8000/api/health/ready || exit 1
 
 # Comando para iniciar la aplicación
 # --proxy-headers hace que Uvicorn respete X-Forwarded-Proto (Azure termina el HTTPS). La IP del rate limit
 # no depende de esto: con "*" Uvicorn toma la primera IP de X-Forwarded-For, que detrás de un proxy que conserve
 # la cabecera podría inventar el cliente; app/limiter.py usa la última, la que agrega el proxy más cercano.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]

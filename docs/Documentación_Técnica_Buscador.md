@@ -197,6 +197,7 @@ buscador_semantico_datasets_gubernamental/
 ├── CLAUDE.md                    # Instrucciones permanentes del proyecto (convenciones, reglas, comandos)
 ├── docker-compose.yml           # frontend + api + db (PostgreSQL)
 ├── Dockerfile.azure             # Imagen de un solo contenedor para Azure (+ Dockerfile.azure.dockerignore)
+├── azure/                       # Scripts del despliegue en Azure (ver azure/README.md)
 └── .env.example                 # Variables de ejemplo para docker compose
 ```
 
@@ -226,7 +227,7 @@ Ejemplo:
 ```env
 GEMINI_API_KEY=tu_api_key
 SECRET_KEY=una_cadena_larga_y_aleatoria
-ADMIN_USER=admin_leon
+ADMIN_USER=admin_local
 ADMIN_PASSWORD=contraseña_segura
 ALLOWED_ORIGINS=http://localhost:8080
 # DATABASE_URL=postgresql://usuario:pass@host:5432/portal
@@ -765,17 +766,22 @@ python scripts/comparar_modelos.py minilm e5-small --salida eval/resultados/comp
 | Autorización | RBAC en el servidor; el rol se verifica contra la BD |
 | Fuerza bruta / abuso | SlowAPI: login 5/min, contacto 5/min, búsqueda 15/min por IP. La IP se toma del **último** valor de `X-Forwarded-For` (el que agrega el proxy más cercano), no del primero, que el cliente podría inventar si algún proxy conserva la cabecera (`app/limiter.py`). El ingress de Azure reemplaza la cabecera con la IP real |
 | Validación de entradas | Longitudes máximas en búsqueda, login, formularios y metadatos; IDs como `UUID`; formatos de descarga como `Literal` |
-| Cabeceras HTTP | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Strict-Transport-Security`, `Referrer-Policy`, `Content-Security-Policy` |
-| CSP | Portal: `script-src` sin `'unsafe-inline'` y limitado a `'self'` y a la versión fija de Chart.js. `/docs` y `/redoc` tienen una CSP propia, porque FastAPI las genera con un script inline y recursos de CDN |
+| Cabeceras HTTP | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Strict-Transport-Security`, `Referrer-Policy`, `Content-Security-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy` (SC-004). Sin versión en `Server`: `server_tokens off` en nginx y Uvicorn con `--no-server-header` |
+| CSP | Portal: `script-src` sin `'unsafe-inline'` y limitado a `'self'` y a la versión fija de Chart.js; `frame-ancestors 'none'`, `form-action 'self'`, `base-uri 'self'` y `object-src 'none'`. `style-src` conserva `'unsafe-inline'` (riesgo aceptado H-08). `/docs` y `/redoc` tienen una CSP propia, porque FastAPI las genera con un script inline y recursos de CDN |
 | Dependencias del frontend | Chart.js con versión fija y SRI |
-| CORS | Lista blanca configurable (`ALLOWED_ORIGINS`) |
+| CORS | Lista blanca configurable (`ALLOWED_ORIGINS`), solo con los métodos GET, POST, PUT, PATCH y DELETE y la cabecera `Content-Type` (SC-004) |
 | Subida de archivos | Validación de extensión, tamaño y contenido (CSV legible, no binario); el archivo se renombra a un UUID (evita *path traversal*); detección de duplicados por SHA-256 |
 | Errores | Los `500` devuelven un mensaje genérico; el detalle va al log con `logger.exception` |
 | Inyección SQL | Consultas mediante el ORM de SQLAlchemy |
 | XSS | Escapado en el frontend y CSP restrictiva |
 | Secretos | `.env` excluido de git y de la imagen Docker |
-| Imagen Docker | `.dockerignore` excluye `usuarios.db` (hashes de contraseñas), los CSV originales, `docs/`, `eval/` y `logs/` |
+| Imagen Docker | `.dockerignore` excluye `usuarios.db` (hashes de contraseñas), los CSV originales, `docs/`, `eval/`, `logs/` y, en la imagen de Azure, las pruebas. Los contenedores corren sin root: la API con el usuario `app` (UID 10001), que solo escribe en `data/` y `logs/`, y el frontend con la imagen `nginx-unprivileged` (SC-002) |
+| Dependencias | Versiones fijadas; las que tenían vulnerabilidades con versión corregida se actualizaron (SC-003). Quedan las de chromadb, que afectan a su servidor HTTP, no usado (riesgo aceptado H-03) |
 | Auditoría | Registro dual: tabla `bitacora_auditoria` y `logs/auditoria.log` |
+| Eventos de seguridad | Logger `seguridad` (SC-005): login exitoso y fallido, peticiones sin sesión, tokens inválidos y accesos denegados por rol, con usuario, IP, método y ruta; nunca la contraseña ni el token |
+| Azure | La app se conecta a PostgreSQL con `portal_app`, sin privilegios de servidor, y descarga su imagen con identidad administrada; el administrador del registro está desactivado (SC-007) |
+
+La matriz de hallazgos, las decisiones y la comparación de los escaneos antes y después están en [`seguridad.md`](seguridad.md).
 
 ---
 
@@ -799,7 +805,7 @@ docker compose up --build
 
 | Servicio | Construcción | Puerto en el host | Redes | Volúmenes |
 |---|---|---|---|---|
-| `frontend` | `frontend/Dockerfile`: etapa Python que renderiza las plantillas (`render.py`) y etapa `nginx:1.27.5-alpine` | `${PUERTO_WEB:-8080}` → 80 | `red_web` | — |
+| `frontend` | `frontend/Dockerfile`: etapa Python que renderiza las plantillas (`render.py`) y etapa `nginxinc/nginx-unprivileged:1.27.5-alpine` (sin root, SC-002) | `${PUERTO_WEB:-8080}` → 8080 | `red_web` | — |
 | `api` | `api/Dockerfile`, con `db/seed` como contexto adicional (`seed`) copiado a `/app/seed` | ninguno | `red_web`, `red_privada` | `chroma` → `/app/data/chroma_db`, `raw` → `/app/data/raw` |
 | `db` | `postgres:16.10-alpine` | ninguno | `red_privada` (`internal: true`) | `pgdata` |
 
@@ -819,6 +825,8 @@ docker compose up --build
 
 ### Azure Container Apps
 
+Los scripts y pasos reproducibles están en [`azure/`](../azure/README.md): `crear_infraestructura.sh` (todo desde cero), `desplegar.sh` (versión nueva o regreso a una anterior), `gobierno.sh` (etiquetas, presupuesto con alertas al 50/75/90 % y rol de Lector del profesor) y `verificar.sh` (comprobación externa). El diagrama de despliegue es la página «Despliegue en Azure» de `docs/entrega/01_Arquitectura/DAR_Arquitectura.drawio`, exportada como `DAR_Despliegue_Azure.png`.
+
 | Recurso | Valor |
 |---|---|
 | Dominio | **https://buscador.frankmarincas.dev** (certificado administrado gratuito de Azure, se renueva solo) |
@@ -827,7 +835,7 @@ docker compose up --build
 | URL de Azure | https://app-buscador-datos.reddune-b857c04d.mexicocentral.azurecontainerapps.io (sigue funcionando junto al dominio) |
 | DNS | Cloudflare: `CNAME buscador` → URL de Azure y `TXT asuid.buscador` con el código de verificación. El proxy de Cloudflare debe quedar **apagado** ("DNS only"): con él encendido, Azure no puede emitir el certificado y todas las visitas llegarían con IPs de Cloudflare, lo que rompería el rate limit |
 | Registro | `acrportaldatos6462.azurecr.io/portal-datos-leon` (ACR Basic) |
-| Versión desplegada | **`v9`** (desde 2026-11-28: la `v8` del 2.º parcial conectada a PostgreSQL, con `pool_pre_ping`). En el registro se conservan `v8` (SQLite efímera), `v7` (rediseño del frontend), `v6` (fases 1 a 6 y e5) y `v5` (anterior a la revisión, con MiniLM) |
+| Versión desplegada | **`v10`** (desde 2026-11-28: correcciones de seguridad SC-002 a SC-006, ver `docs/seguridad.md`). En el registro se conservan `v9` (PostgreSQL, antes de las correcciones), `v8` (SQLite efímera), `v7` (rediseño del frontend), `v6` (fases 1 a 6 y e5) y `v5` (anterior a la revisión, con MiniLM) |
 | Recursos | 1 vCPU, 2 GiB |
 | Escala | Mínimo 0, máximo **1** réplica: se apaga cuando nadie lo usa (la primera visita espera la carga del modelo) y con una sola réplica la ChromaDB de la imagen y el rate limit son consistentes |
 | Base relacional | **Azure Database for PostgreSQL Flexible Server** `psql-buscador-1924051` (PostgreSQL 16, Burstable B1ms, 32 GB sin auto-crecimiento, respaldo de 7 días, sin alta disponibilidad ni respaldo geo-redundante: la configuración del beneficio gratuito de Azure for Students). Base `portal_datos`; firewall con los servicios de Azure y la IP del administrador; SSL obligatorio. Etiquetas `alumno`, `curso` y `ambiente`. El Container App la recibe en `DATABASE_URL` (secreto `database-url`). Usuarios, bitácora, mensajes, descargas y reportes persisten entre reinicios |
@@ -903,6 +911,12 @@ az containerapp update -n app-buscador-datos -g rg-portal-datos \
 Verificado: readiness `200` con `db_relacional` en `ok`; PostgreSQL con el administrador inicial y los 75 datasets sincronizados; un reporte creado con `POST /api/datasets/{id}/reportes` siguió en la base después de reiniciar la revisión (réplica nueva). 60 pruebas en verde.
 
 Para volver a SQLite efímera: `az containerapp update ... --image ...:v8 --remove-env-vars DATABASE_URL`.
+
+### Correcciones de seguridad y despliegue de `v10` (2026-11-28)
+
+`azure/desplegar.sh v10` publicó la imagen con las SC-002 a SC-006 (contenedor sin root, dependencias actualizadas, cabeceras, registro de eventos de seguridad y documentación sin credenciales). La SC-007 cambió la configuración de Azure: la app se conecta con el usuario `portal_app` (secreto `database-url`) y descarga la imagen con su identidad administrada (`AcrPull`); el administrador del registro quedó desactivado. Verificado: `azure/verificar.sh` 9 de 9, cabeceras nuevas sin `Server` (`docs/evidencias/despues/curl-azure.txt`) y baseline de ZAP contra la URL pública sin alertas de fallo (`zap-azure.*`).
+
+`desplegar.sh` ahora espera a que la revisión nueva quede lista antes de verificar: en el primer intento, `verificar.sh` comprobó la `v9`, que siguió atendiendo mientras la `v10` cargaba el modelo.
 
 ### Dominio propio (2026-10-22)
 

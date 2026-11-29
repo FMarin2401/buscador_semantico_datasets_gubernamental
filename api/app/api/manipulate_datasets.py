@@ -85,7 +85,7 @@ class ListaBitacora(BaseModel):
     registros: list[EventoBitacora]
 
     model_config = ConfigDict(json_schema_extra={"examples": [{"registros": [{
-        "id": 41, "usuario": "admin_leon", "usuario_id": 1, "accion": "Publicación",
+        "id": 41, "usuario": "funcionario_admin", "usuario_id": 1, "accion": "Publicación",
         "detalles": "Accidentes Viales 2026 (Dirección General de Movilidad)", "fecha_hora": "2026-11-01T18:42:10",
     }]}]})
 
@@ -561,7 +561,7 @@ def descargar_dataset(
     description="Todos los eventos de auditoría en un CSV (fechas en UTC). Solo administradores.",
     response_class=Response,
     responses={
-        200: {"description": "CSV como adjunto", "content": {"text/csv": {"example": "ID,Usuario,Accion,Detalles,Fecha_Hora_UTC\n41,admin_leon,Publicación,Accidentes Viales 2026,2026-11-01 18:42:10\n"}}},
+        200: {"description": "CSV como adjunto", "content": {"text/csv": {"example": "ID,Usuario,Accion,Detalles,Fecha_Hora_UTC\n41,funcionario_admin,Publicación,Accidentes Viales 2026,2026-11-01 18:42:10\n"}}},
         401: ERROR_401,
         403: ERROR_403,
     },

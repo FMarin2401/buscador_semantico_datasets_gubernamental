@@ -1,0 +1,37 @@
+                   
+                   
+┌─────────────────┐
+│ 3 Code Findings │
+└─────────────────┘
+                  
+    api/Dockerfile
+   ❯❯❱ dockerfile.security.missing-user.missing-user
+          By not specifying a USER, a program in the container may run as 'root'. This is a security hazard.
+          If an attacker can control a process running as root, they may have control over the container.   
+          Ensure that the last USER in a Dockerfile is a USER other than 'root'.                            
+          Details: https://sg.run/Gbvn                                                                      
+                                                                                                            
+           ▶▶┆ Autofix ▶ USER non-root CMD ["sh", "-c", "python scripts/migrate_chroma.py && exec uvicorn app.main:app
+              --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"]                                    
+           40┆ CMD ["sh", "-c", "python scripts/migrate_chroma.py && exec uvicorn app.main:app --host
+               0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"]                         
+                       
+    frontend/nginx.conf
+    ❯❱ generic.nginx.security.request-host-used.request-host-used
+          '$http_host' and '$host' variables may contain a malicious value from attacker controlled 'Host'
+          request header. Use an explicitly configured host value or a allow list for validation.         
+          Details: https://sg.run/4x3Z                                                                    
+                                                                                                          
+           16┆ proxy_set_header Host $host;
+                      
+    frontend/render.py
+    ❯❱ python.jinja2.security.audit.missing-autoescape-disabled.missing-autoescape-disabled
+          Detected a Jinja2 environment without autoescaping. Jinja2 does not autoescape by default. This is  
+          dangerous if you are rendering to a browser because this allows for cross-site scripting (XSS)      
+          attacks. If you are in a web context, enable autoescaping by setting 'autoescape=True.' You may also
+          consider using 'jinja2.select_autoescape()' to only enable automatic escaping for certain file      
+          extensions.                                                                                         
+          Details: https://sg.run/8kY4                                                                        
+                                                                                                              
+           ▶▶┆ Autofix ▶ Environment(loader=FileSystemLoader(CARPETA), autoescape=True)
+           18┆ entorno = Environment(loader=FileSystemLoader(CARPETA))

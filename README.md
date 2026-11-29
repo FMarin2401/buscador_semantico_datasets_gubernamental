@@ -43,7 +43,8 @@ La base de datos está en una red interna a la que solo llega la API: ni el nave
 ├── db/
 │   ├── seed/            # Datos de ejemplo: catálogo revisado y 75 CSV del municipio
 │   └── objetos_bd.sql   # Índice y vista de PostgreSQL, con su justificación
-├── docs/                # Documentación técnica y solicitudes de cambio (SC-001)
+├── docs/                # Documentación técnica, solicitudes de cambio y diagramas (docs/entrega/)
+├── azure/               # Scripts y pasos del despliegue en Azure
 ├── docker-compose.yml
 ├── Dockerfile.azure     # Imagen de un solo contenedor para Azure Container Apps
 └── .env.example
@@ -111,6 +112,7 @@ docker compose down -v         # Borra también los volúmenes: el siguiente "up
 | No puedo entrar al panel tras cambiar `ADMIN_PASSWORD` | El administrador solo se crea en el primer arranque. Para empezar de cero: `docker compose down -v` y `docker compose up --build`. |
 | El build parece detenido en `pip install` | Es normal la primera vez: descarga PyTorch y otras librerías grandes (15 a 20 minutos en total). |
 | El build falla al descargar paquetes o el modelo | Requiere internet. Vuelve a ejecutar `docker compose up --build`: Docker reanuda desde la última capa completa. |
+| `PermissionError` en `data/chroma_db` o `data/raw` al arrancar la API | Los volúmenes se crearon con una versión anterior, cuando la API corría como root (desde la SC-002 corre sin privilegios). `docker compose down -v` los recrea con los datos de ejemplo; para conservar los datos: `docker compose run --rm --no-deps -u root --entrypoint chown api -R 10001:10001 /app/data/chroma_db /app/data/raw`. |
 
 ## Pruebas automatizadas
 
@@ -120,7 +122,18 @@ Con la aplicación levantada:
 docker compose exec api pytest
 ```
 
-Ejecuta la suite de `api/tests/` (60 pruebas) en una base temporal, sin tocar los datos de la aplicación. Incluye las reglas de negocio y sus pruebas negativas, por ejemplo reabrir un reporte resuelto (`409`) o publicar dos veces el mismo archivo (`409`).
+Ejecuta la suite de `api/tests/` (76 pruebas) en una base temporal, sin tocar los datos de la aplicación. Incluye las reglas de negocio y sus pruebas negativas, por ejemplo reabrir un reporte resuelto (`409`) o publicar dos veces el mismo archivo (`409`), y las de seguridad (`test_seguridad.py`): 401 y 403, cabeceras, CORS y registro de eventos.
+
+## Seguridad
+
+La aplicación se escaneó con Gitleaks, Bandit, pip-audit, Semgrep, Trivy y ZAP antes y después de corregir (Tema 9). La matriz de hallazgos con su categoría OWASP Top 10:2025, la decisión de cada uno y la comparación antes/después están en [`docs/seguridad.md`](docs/seguridad.md); las correcciones son las solicitudes de cambio SC-002 a SC-007 de [`docs/solicitudes_cambio.md`](docs/solicitudes_cambio.md). Para repetir los escaneos con la app levantada:
+
+```bash
+docs/evidencias/escanear.sh despues   # reportes en docs/evidencias/despues/
+docs/evidencias/escanear.sh azure     # baseline de ZAP contra la URL pública
+```
+
+Los contenedores corren sin privilegios de root (la API con el usuario `app`, el frontend con `nginx`), y los intentos de acceso fallidos y los rechazos 401/403 quedan en el log con el prefijo `seguridad:` (`docker compose logs api | grep seguridad:`).
 
 ## Desarrollo sin Docker (opcional)
 
@@ -161,7 +174,19 @@ alembic upgrade head                                         # O simplemente rei
 
 ## Despliegue en Azure
 
-La demo pública usa un solo contenedor con la API y el frontend (`Dockerfile.azure`) en Azure Container Apps, y un **Azure Database for PostgreSQL Flexible Server** como base relacional (usuarios, bitácora, mensajes, descargas y reportes persisten entre reinicios). Los detalles están en la sección 15 de [la documentación técnica](docs/Documentación_Técnica_Buscador.md).
+La demo pública usa un solo contenedor con la API y el frontend (`Dockerfile.azure`) en **Azure Container Apps**, y un **Azure Database for PostgreSQL Flexible Server** como base relacional (usuarios, bitácora, mensajes, descargas y reportes persisten entre reinicios).
+
+| | URL |
+|---|---|
+| Portal | https://buscador.frankmarincas.dev |
+| Documentación de la API | https://buscador.frankmarincas.dev/docs |
+
+```bash
+azure/desplegar.sh v10      # Construir, subir y publicar una versión nueva
+azure/verificar.sh          # Comprobar el despliegue (readiness, PostgreSQL, búsqueda, seguridad)
+```
+
+Los recursos, la convención de nombres y etiquetas, los costos, los scripts para crear la infraestructura desde cero y el gobierno (presupuesto y rol de Lector) están en [`azure/README.md`](azure/README.md). El diagrama de despliegue es la página «Despliegue en Azure» del DAR ([`DAR_Despliegue_Azure.png`](docs/entrega/01_Arquitectura/DAR_Despliegue_Azure.png)); más detalle en la sección 15 de [la documentación técnica](docs/Documentación_Técnica_Buscador.md).
 
   ---
 Desarrollado por [Francisco Marin Castillo](https://frankmarincas.dev/)

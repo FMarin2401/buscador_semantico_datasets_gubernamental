@@ -1,0 +1,53 @@
+# Plantilla del Container App: recursos, variables, sondas y escala. crear_infraestructura.sh sustituye
+# ${IMAGEN}, ${ADMIN_USER} y ${URL_PUBLICA} con envsubst. Los valores de los secretos no van aquí: se crean
+# antes con "az containerapp create --secrets" y aquí solo se referencian (secretRef).
+properties:
+  template:
+    containers:
+      - name: app-buscador-datos
+        image: ${IMAGEN}
+        resources:
+          cpu: 1.0
+          memory: 2Gi
+        env:
+          - name: ENVIRONMENT
+            value: production
+          - name: ADMIN_USER
+            value: ${ADMIN_USER}
+          - name: ALLOWED_ORIGINS
+            value: ${URL_PUBLICA}
+          - name: SECRET_KEY
+            secretRef: secret-key
+          - name: ADMIN_PASSWORD
+            secretRef: admin-password
+          - name: DATABASE_URL
+            secretRef: database-url
+        probes:
+          # Startup: hasta 24 x 10 s (~4 min) para cargar el modelo; mientras tanto no corren las otras sondas
+          - type: Startup
+            httpGet: {path: /api/health/ready, port: 8000}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 24
+          # Readiness: el tráfico solo llega si el modelo, el índice y PostgreSQL están listos
+          - type: Readiness
+            httpGet: {path: /api/health/ready, port: 8000}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          - type: Liveness
+            httpGet: {path: /api/health/live, port: 8000}
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+    scale:
+      # 0 réplicas sin tráfico (costo); máximo 1 para que ChromaDB y el límite de peticiones sean consistentes
+      minReplicas: 0
+      maxReplicas: 1
+      cooldownPeriod: 300
+      rules:
+        - name: http-scaler
+          http:
+            metadata:
+              concurrentRequests: "10"

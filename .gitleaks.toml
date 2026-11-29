@@ -1,0 +1,16 @@
+# Configuración de Gitleaks: reglas por defecto y exclusión de carpetas que no son código del proyecto.
+# env/ es el entorno virtual (librerías de terceros), api/data/ son datos generados (ChromaDB binaria y CSV)
+# y curso/ es material de la materia; ninguna se versiona ni se comparte en la entrega.
+title = "Buscador semántico de datos abiertos"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Carpetas fuera del alcance del escaneo"
+paths = [
+  '''(^|/)env/''',
+  '''(^|/)api/data/''',
+  '''(^|/)curso/''',
+  '''(^|/)\.git/''',
+]
