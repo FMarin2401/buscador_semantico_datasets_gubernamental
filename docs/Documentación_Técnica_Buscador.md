@@ -197,6 +197,7 @@ buscador_semantico_datasets_gubernamental/
 ├── CLAUDE.md                    # Instrucciones permanentes del proyecto (convenciones, reglas, comandos)
 ├── docker-compose.yml           # frontend + api + db (PostgreSQL)
 ├── Dockerfile.azure             # Imagen de un solo contenedor para Azure (+ Dockerfile.azure.dockerignore)
+├── azure/                       # Scripts del despliegue en Azure (ver azure/README.md)
 └── .env.example                 # Variables de ejemplo para docker compose
 ```
 
@@ -818,6 +819,8 @@ docker compose up --build
 - Uvicorn arranca con `--proxy-headers --forwarded-allow-ips=*` para respetar `X-Forwarded-Proto`, porque Azure termina el HTTPS. Con `*`, Uvicorn toma la **primera** IP de `X-Forwarded-For`, que detrás de un proxy que conserve la cabecera podría falsificar el cliente; por eso el rate limit no usa esa IP, sino la última (ver [13. Seguridad](#13-seguridad)). En Azure la cabecera trae una sola IP, la real.
 
 ### Azure Container Apps
+
+Los scripts y pasos reproducibles están en [`azure/`](../azure/README.md): `crear_infraestructura.sh` (todo desde cero), `desplegar.sh` (versión nueva o regreso a una anterior), `gobierno.sh` (etiquetas, presupuesto con alertas al 50/75/90 % y rol de Lector del profesor) y `verificar.sh` (comprobación externa). El diagrama de despliegue es la página «Despliegue en Azure» de `docs/entrega/01_Arquitectura/DAR_Arquitectura.drawio`, exportada como `DAR_Despliegue_Azure.png`.
 
 | Recurso | Valor |
 |---|---|

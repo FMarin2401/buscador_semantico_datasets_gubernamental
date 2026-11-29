@@ -1,0 +1,13 @@
+{
+  "properties": {
+    "category": "Cost",
+    "amount": __MONTO__,
+    "timeGrain": "Monthly",
+    "timePeriod": { "startDate": "__INICIO__", "endDate": "__FIN__" },
+    "notifications": {
+      "Real50": { "enabled": true, "operator": "GreaterThanOrEqualTo", "threshold": 50, "thresholdType": "Actual", "contactEmails": ["__CORREO__"], "locale": "es-es" },
+      "Real75": { "enabled": true, "operator": "GreaterThanOrEqualTo", "threshold": 75, "thresholdType": "Actual", "contactEmails": ["__CORREO__"], "locale": "es-es" },
+      "Real90": { "enabled": true, "operator": "GreaterThanOrEqualTo", "threshold": 90, "thresholdType": "Actual", "contactEmails": ["__CORREO__"], "locale": "es-es" }
+    }
+  }
+}

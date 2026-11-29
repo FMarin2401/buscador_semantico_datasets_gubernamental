@@ -43,7 +43,8 @@ La base de datos está en una red interna a la que solo llega la API: ni el nave
 ├── db/
 │   ├── seed/            # Datos de ejemplo: catálogo revisado y 75 CSV del municipio
 │   └── objetos_bd.sql   # Índice y vista de PostgreSQL, con su justificación
-├── docs/                # Documentación técnica y solicitudes de cambio (SC-001)
+├── docs/                # Documentación técnica, solicitudes de cambio y diagramas (docs/entrega/)
+├── azure/               # Scripts y pasos del despliegue en Azure
 ├── docker-compose.yml
 ├── Dockerfile.azure     # Imagen de un solo contenedor para Azure Container Apps
 └── .env.example
@@ -161,7 +162,19 @@ alembic upgrade head                                         # O simplemente rei
 
 ## Despliegue en Azure
 
-La demo pública usa un solo contenedor con la API y el frontend (`Dockerfile.azure`) en Azure Container Apps, y un **Azure Database for PostgreSQL Flexible Server** como base relacional (usuarios, bitácora, mensajes, descargas y reportes persisten entre reinicios). Los detalles están en la sección 15 de [la documentación técnica](docs/Documentación_Técnica_Buscador.md).
+La demo pública usa un solo contenedor con la API y el frontend (`Dockerfile.azure`) en **Azure Container Apps**, y un **Azure Database for PostgreSQL Flexible Server** como base relacional (usuarios, bitácora, mensajes, descargas y reportes persisten entre reinicios).
+
+| | URL |
+|---|---|
+| Portal | https://buscador.frankmarincas.dev |
+| Documentación de la API | https://buscador.frankmarincas.dev/docs |
+
+```bash
+azure/desplegar.sh v10      # Construir, subir y publicar una versión nueva
+azure/verificar.sh          # Comprobar el despliegue (readiness, PostgreSQL, búsqueda, seguridad)
+```
+
+Los recursos, la convención de nombres y etiquetas, los costos, los scripts para crear la infraestructura desde cero y el gobierno (presupuesto y rol de Lector) están en [`azure/README.md`](azure/README.md). El diagrama de despliegue es la página «Despliegue en Azure» del DAR ([`DAR_Despliegue_Azure.png`](docs/entrega/01_Arquitectura/DAR_Despliegue_Azure.png)); más detalle en la sección 15 de [la documentación técnica](docs/Documentación_Técnica_Buscador.md).
 
   ---
 Desarrollado por [Francisco Marin Castillo](https://frankmarincas.dev/)
