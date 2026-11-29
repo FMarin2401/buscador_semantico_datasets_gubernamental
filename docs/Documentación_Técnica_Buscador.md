@@ -315,7 +315,7 @@ En ChromaDB, el campo `document` guarda solo el **título**. El embedding, en ca
 
 1. Genera el embedding del `prompt` del usuario (con el prefijo `query: `).
 2. Consulta ChromaDB por los **10 vecinos más cercanos** (distancia coseno, índice HNSW).
-3. Filtra los resultados con un **umbral de distancia ≤ 0.19** (`UMBRAL_DISTANCIA` en `app/nlp_model.py`). Los que lo superan se descartan por baja relevancia.
+3. Filtra los resultados con un **umbral de distancia ≤ 0.19** (`UMBRAL_DISTANCIA` en `app/nlp_model.py`) y, además, solo deja los que están a lo más **0.025 del mejor resultado** (`MARGEN_RELATIVO`, función `filtrar_por_relevancia`). El umbral decide si la consulta tiene resultados; el margen evita rellenar la lista con datasets poco relacionados.
 4. Agrega a cada resultado su contador de descargas, consultando solo los IDs que se devuelven.
 5. Devuelve los resultados ordenados por cercanía.
 
@@ -328,6 +328,8 @@ python scripts/evaluate_model.py --calibrar
 ```
 
 El valor 0.19 equilibra los aciertos visibles (89 % de las consultas muestran el dataset correcto en el Top-5) con el rechazo de consultas ajenas (83 % de las 30 consultas fuera de tema no devuelven resultados).
+
+El margen relativo de 0.025 se agregó después (observación del 2.º parcial): con el umbral fijo casi toda consulta mostraba 10 resultados. Conserva el 89 % de aciertos visibles y baja el promedio de resultados mostrados de 7.8 a 4.6; bajar el umbral absoluto a 0.17 lograba algo parecido, pero el acierto caía a 74 %. Detalle en `api/eval/experimentos/2026-11-29_margen_relativo.md`.
 
 ### Protección contra índices incompatibles
 
@@ -841,7 +843,7 @@ Los scripts y pasos reproducibles están en [`azure/`](../azure/README.md): `cre
 | URL de Azure | https://app-buscador-datos.reddune-b857c04d.mexicocentral.azurecontainerapps.io (sigue funcionando junto al dominio) |
 | DNS | Cloudflare: `CNAME buscador` → URL de Azure y `TXT asuid.buscador` con el código de verificación. El proxy de Cloudflare debe quedar **apagado** ("DNS only"): con él encendido, Azure no puede emitir el certificado y todas las visitas llegarían con IPs de Cloudflare, lo que rompería el rate limit |
 | Registro | `acrportaldatos6462.azurecr.io/portal-datos-leon` (ACR Basic) |
-| Versión desplegada | **`v10`** (desde 2026-11-28: correcciones de seguridad SC-002 a SC-006, ver `docs/seguridad.md`). En el registro se conservan `v9` (PostgreSQL, antes de las correcciones), `v8` (SQLite efímera), `v7` (rediseño del frontend), `v6` (fases 1 a 6 y e5) y `v5` (anterior a la revisión, con MiniLM) |
+| Versión desplegada | **`v11`** (desde 2026-11-29: ejemplos completos de respuesta en Swagger y margen relativo en la búsqueda, observaciones del 2.º parcial). En el registro se conservan `v10` (correcciones de seguridad SC-002 a SC-006), `v9` (PostgreSQL, antes de las correcciones), `v8` (SQLite efímera), `v7` (rediseño del frontend), `v6` (fases 1 a 6 y e5) y `v5` (anterior a la revisión, con MiniLM) |
 | Recursos | 1 vCPU, 2 GiB |
 | Escala | Mínimo 0, máximo **1** réplica: se apaga cuando nadie lo usa (la primera visita espera la carga del modelo) y con una sola réplica la ChromaDB de la imagen y el rate limit son consistentes |
 | Base relacional | **Azure Database for PostgreSQL Flexible Server** `psql-buscador-1924051` (PostgreSQL 16, Burstable B1ms, 32 GB sin auto-crecimiento, respaldo de 7 días, sin alta disponibilidad ni respaldo geo-redundante: la configuración del beneficio gratuito de Azure for Students). Base `portal_datos`; firewall con los servicios de Azure y la IP del administrador; SSL obligatorio. Etiquetas `alumno`, `curso` y `ambiente`. El Container App la recibe en `DATABASE_URL` (secreto `database-url`). Usuarios, bitácora, mensajes, descargas y reportes persisten entre reinicios |
@@ -923,6 +925,10 @@ Para volver a SQLite efímera: `az containerapp update ... --image ...:v8 --remo
 `azure/desplegar.sh v10` publicó la imagen con las SC-002 a SC-006 (contenedor sin root, dependencias actualizadas, cabeceras, registro de eventos de seguridad y documentación sin credenciales). La SC-007 cambió la configuración de Azure: la app se conecta con el usuario `portal_app` (secreto `database-url`) y descarga la imagen con su identidad administrada (`AcrPull`); el administrador del registro quedó desactivado. Verificado: `azure/verificar.sh` 9 de 9, cabeceras nuevas sin `Server` (`docs/evidencias/despues/curl-azure.txt`) y baseline de ZAP contra la URL pública sin alertas de fallo (`zap-azure.*`).
 
 `desplegar.sh` ahora espera a que la revisión nueva quede lista antes de verificar: en el primer intento, `verificar.sh` comprobó la `v9`, que siguió atendiendo mientras la `v10` cargaba el modelo.
+
+### Despliegue de `v11` (2026-11-29)
+
+`azure/desplegar.sh v11`: ejemplos completos de respuesta en `/docs` y margen relativo de 0.025 en la búsqueda (observaciones del 2.º parcial). Revisión `app-buscador-datos--0000006`; `verificar.sh` 9 de 9 contra la revisión nueva; en producción, `EstadoServidor` ya trae su ejemplo y «¿Dónde tiro las llantas viejas de mi carro?» devuelve solo *Centros de Acopio de Neumáticos*.
 
 ### Dominio propio (2026-10-22)
 

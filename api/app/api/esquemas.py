@@ -11,6 +11,12 @@ class MensajeRespuesta(BaseModel):
     mensaje: str = Field(examples=["Operación realizada exitosamente"])
 
 
+def exito(mensaje: str, descripcion: str = "Operación realizada") -> dict:
+    """Entrada de "responses" para la respuesta exitosa con el mensaje real del endpoint (así Swagger muestra un
+    ejemplo completo y no solo el ejemplo genérico de MensajeRespuesta)."""
+    return {"description": descripcion, "content": {"application/json": {"example": {"mensaje": mensaje}}}}
+
+
 def error(descripcion: str, ejemplo: str) -> dict:
     """Entrada de "responses" para un código de error con su ejemplo propio."""
     return {

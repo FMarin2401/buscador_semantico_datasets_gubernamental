@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.db_core.connection import get_db
 from app.db_core.models import UsuarioModel
 from app.limiter import limiter, obtener_ip_cliente
-from app.api.esquemas import MensajeRespuesta, ERROR_401, ERROR_429, error
+from app.api.esquemas import MensajeRespuesta, ERROR_401, ERROR_429, error, exito
 from app.security import verificar_password
 
 router = APIRouter(tags=["Autenticación"])
@@ -114,7 +114,7 @@ class UsuarioActual(BaseModel):
         "(no se devuelve en el cuerpo, así un script inyectado no puede leerlo). Límite: 5 intentos por minuto por IP. "
         "Usa el administrador definido en `ADMIN_USER` y `ADMIN_PASSWORD` de tu `.env`."
     ),
-    responses={401: error("Usuario o contraseña incorrectos", "Usuario o contraseña incorrectos"), 429: ERROR_429},
+    responses={200: exito("Autenticación exitosa"), 401: error("Usuario o contraseña incorrectos", "Usuario o contraseña incorrectos"), 429: ERROR_429},
 )
 @limiter.limit("5/minute")
 def login_admin(request: Request, response: Response, credenciales: CredencialesAdmin, db: Session = Depends(get_db)):
@@ -167,6 +167,7 @@ def login_admin(request: Request, response: Response, credenciales: Credenciales
     response_model=MensajeRespuesta,
     summary="Cerrar sesión",
     description="Borra la cookie de sesión. No requiere sesión: sin cookie, simplemente no hay nada que borrar.",
+    responses={200: exito("Sesión cerrada exitosamente")},
 )
 def logout(response: Response):
     """Cierra la sesión destruyendo la cookie HTTP-only."""

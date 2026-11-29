@@ -8,7 +8,7 @@ from app.db_core.models import UsuarioModel
 from app.db_core.auditoria import registrar_evento_auditoria
 from app.api.auth import requiere_admin
 from app.security import cifrar_password
-from app.api.esquemas import MensajeRespuesta, ERROR_401, ERROR_403, error
+from app.api.esquemas import MensajeRespuesta, ERROR_401, ERROR_403, error, exito
 
 router = APIRouter(tags=["Administración de Usuarios"])
 
@@ -60,7 +60,7 @@ def listar_usuarios(
     response_model=MensajeRespuesta,
     summary="Dar de alta un funcionario",
     description="La contraseña se guarda cifrada con Argon2. El rol solo puede ser `admin` o `editor`. Solo administradores.",
-    responses={401: ERROR_401, 403: ERROR_403, 409: error("El nombre de usuario ya existe", "El nombre de usuario ya existe en el sistema.")},
+    responses={201: exito("Usuario creado exitosamente"), 401: ERROR_401, 403: ERROR_403, 409: error("El nombre de usuario ya existe", "El nombre de usuario ya existe en el sistema.")},
 )
 def crear_usuario(
     datos: NuevoUsuarioSchema,
@@ -94,6 +94,7 @@ def crear_usuario(
     summary="Dar de baja un funcionario",
     description="Un administrador no puede borrar su propia cuenta. La bitácora conserva el nombre de la cuenta borrada. Solo administradores.",
     responses={
+        200: exito("Usuario 'jperez' eliminado"),
         400: error("Intento de borrar la propia cuenta", "No puedes eliminar tu propia cuenta mientras estás en sesión."),
         401: ERROR_401,
         403: ERROR_403,

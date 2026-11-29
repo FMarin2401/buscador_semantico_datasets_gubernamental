@@ -53,6 +53,21 @@ def test_cada_respuesta_exitosa_tiene_esquema(especificacion):
     assert not faltan, f"Sin esquema de respuesta: {faltan}"
 
 
+def test_cada_respuesta_exitosa_tiene_ejemplo_completo(especificacion):
+    # Observación del 2.º parcial: algunos GET públicos mostraban en Swagger solo ejemplos sueltos por campo.
+    # Cada respuesta JSON exitosa debe traer un ejemplo completo (en el esquema o en el contenido de la respuesta).
+    faltan = []
+    for nombre, op in operaciones(especificacion):
+        exitosa = next(v for codigo, v in op["responses"].items() if codigo.startswith("2"))
+        contenido = exitosa.get("content", {}).get("application/json")
+        if not contenido:
+            continue
+        esquema = resolver(especificacion, contenido.get("schema", {}))
+        if not (contenido.get("example") or contenido.get("examples") or esquema.get("examples") or esquema.get("example")):
+            faltan.append(nombre)
+    assert not faltan, f"Respuesta sin ejemplo completo: {faltan}"
+
+
 def test_cada_cuerpo_de_entrada_tiene_ejemplo(especificacion):
     faltan = []
     for nombre, op in operaciones(especificacion):

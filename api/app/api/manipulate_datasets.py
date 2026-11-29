@@ -25,7 +25,7 @@ from app.db_core.connection import get_db
 from app.db_core.models import BitacoraAuditoriaModel, DescargasDatasetModel, DatasetModel, UsuarioModel
 from app.db_core.auditoria import registrar_evento_auditoria
 from app.db_core.sincronizacion import valores_desde_chroma
-from app.api.esquemas import MensajeRespuesta, ERROR_401, ERROR_403, ERROR_429, error
+from app.api.esquemas import MensajeRespuesta, ERROR_401, ERROR_403, ERROR_429, error, exito
 
 router = APIRouter(tags=["Gestión y Descarga de Datasets"])
 logger = logging.getLogger(__name__)
@@ -391,6 +391,7 @@ def actualizar_dataset(
     summary="Eliminar un dataset",
     description="Lo borra de ChromaDB, de la tabla `datasets` (con su contador de descargas y sus reportes) y borra su archivo. Solo administradores.",
     responses={
+        200: exito("Dataset eliminado permanentemente"),
         401: ERROR_401,
         403: ERROR_403,
         404: error("El dataset no existe", "Dataset no encontrado en la base de datos."),

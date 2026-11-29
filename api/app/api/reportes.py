@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.auth import verificar_token, requiere_admin
-from app.api.esquemas import MensajeRespuesta, ERROR_401, ERROR_403, ERROR_429, error
+from app.api.esquemas import MensajeRespuesta, ERROR_401, ERROR_403, ERROR_429, error, exito
 from app.db_core.auditoria import registrar_evento_auditoria
 from app.db_core.connection import get_db
 from app.db_core.models import DatasetModel, ReporteDatasetModel, UsuarioModel, ahora_utc
@@ -86,6 +86,8 @@ class ReporteDetalle(BaseModel):
 class ListaReportes(BaseModel):
     reportes: list[ReporteDetalle]
 
+    model_config = ConfigDict(json_schema_extra={"examples": [{"reportes": [ReporteDetalle.model_config["json_schema_extra"]["examples"][0]]}]})
+
 
 class CambioEstado(BaseModel):
     estado: EstadoReporte
@@ -106,6 +108,17 @@ class ResumenDataset(BaseModel):
 
 class ListaResumen(BaseModel):
     datasets: list[ResumenDataset]
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"datasets": [{
+        "id": "5167d1f6-a031-5658-8bae-ffe0879ce129",
+        "titulo": "Clínicas de Salud",
+        "categoria": "Salud",
+        "dependencia": "Dirección General de Salud",
+        "total_descargas": 37,
+        "total_reportes": 3,
+        "reportes_pendientes": 1,
+        "ultimo_reporte": "2026-11-01T18:30:00",
+    }]}]})
 
 
 
@@ -241,7 +254,7 @@ def cambiar_estado_reporte(
     response_model=MensajeRespuesta,
     summary="Eliminar un reporte",
     description="Para reportes duplicados o sin sentido. Solo administradores.",
-    responses={401: ERROR_401, 403: ERROR_403, 404: error("El reporte no existe", "Reporte no encontrado.")},
+    responses={200: exito("Reporte eliminado."), 401: ERROR_401, 403: ERROR_403, 404: error("El reporte no existe", "Reporte no encontrado.")},
 )
 def eliminar_reporte(id_reporte: int, usuario_autenticado: str = Depends(requiere_admin), db: Session = Depends(get_db)):
     reporte = obtener_reporte(db, id_reporte)

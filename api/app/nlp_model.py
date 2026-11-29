@@ -12,6 +12,11 @@ PREFIJO_DOCUMENTO = "passage: " # Los textos de los datasets que se indexan
 # Distancia coseno maxima para mostrar un resultado. Depende del modelo: e5 concentra las distancias entre ~0.1 y ~0.25,
 # asi que si se cambia de modelo hay que recalibrarlo con scripts/evaluate_model.py
 UMBRAL_DISTANCIA = 0.19
+# Además, solo se muestran los resultados que están a lo más a esta distancia del mejor. Con el umbral fijo, casi cualquier
+# consulta llenaba los 10 lugares con datasets poco relacionados (observación del 2.º parcial). Calibrado con las 100
+# consultas del Ground Truth: conserva el 89 % de aciertos visibles en el Top-5 y baja de 7.8 a 4.6 resultados por
+# consulta (api/eval/experimentos/2026-11-29_margen_relativo.md)
+MARGEN_RELATIVO = 0.025
 
 modelo = SentenceTransformer(NOMBRE_MODELO) # Se carga una sola vez al importar el modulo
 

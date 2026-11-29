@@ -146,6 +146,29 @@ def test_busqueda_de_un_caracter_da_422(sin_sesion):
     assert sin_sesion.get("/api/buscar", params={"prompt": "a"}).status_code == 422
 
 
+def candidatos(*distancias):
+    return [(f"id{i}", f"doc{i}", {}, d) for i, d in enumerate(distancias)]
+
+
+def test_filtro_deja_solo_los_cercanos_al_mejor():
+    from app.api.search import filtrar_por_relevancia
+    # Mejor 0.150, margen 0.025: el límite es 0.175 (aunque el umbral absoluto sea 0.19)
+    validos = filtrar_por_relevancia(candidatos(0.150, 0.170, 0.175, 0.176, 0.185), umbral=0.19, margen=0.025)
+    assert [c[3] for c in validos] == [0.150, 0.170, 0.175]
+
+
+def test_filtro_respeta_el_umbral_absoluto():
+    from app.api.search import filtrar_por_relevancia
+    # Mejor 0.180: el margen llegaría a 0.205, pero nada por encima de 0.19 se muestra
+    assert [c[3] for c in filtrar_por_relevancia(candidatos(0.180, 0.189, 0.191), umbral=0.19, margen=0.025)] == [0.180, 0.189]
+
+
+def test_filtro_sin_resultados_si_el_mejor_no_pasa_el_umbral():
+    from app.api.search import filtrar_por_relevancia
+    assert filtrar_por_relevancia(candidatos(0.195, 0.200), umbral=0.19, margen=0.025) == []
+    assert filtrar_por_relevancia([], umbral=0.19, margen=0.025) == []
+
+
 def test_categorias_oficiales(sin_sesion):
     from app.catalogo import CATEGORIAS
     assert sin_sesion.get("/api/categorias").json()["categorias"] == CATEGORIAS
