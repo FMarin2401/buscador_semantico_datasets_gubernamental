@@ -1,0 +1,201 @@
+{
+  "fecha": "28/11/2026",
+  "resultados": {
+    "CP-01": {
+      "obtenido": "docker compose ps → api: running healthy; db: running healthy; frontend: running healthy. /api/health/ready → 200 {\"status\": \"ready\", \"ready\": true, \"components\": {\"db_relacional\": \"ok\", \"nlp_chromadb\": \"ok\", \"indice_vectorial\": \"ok\"}, \"modelo\": \"intfloat/multilingual-e5-small\"}. Inicio con barra de búsqueda: sí.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-01.png",
+      "nota": "",
+      "hora": "22:23:40"
+    },
+    "CP-02": {
+      "obtenido": "Primeras 5 tarjetas: ['Centros de Acopio de Neumáticos']. «Centros de Acopio de Neumáticos» en la posición 1.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-02.png",
+      "nota": "",
+      "hora": "22:23:41"
+    },
+    "CP-03": {
+      "obtenido": "Primeras 5 tarjetas: ['Padron de comercios 2025', 'Reportes de Fallas en Alumbrado Público', 'Modernización de Luminarias LED', 'Red de Ciclovías', 'Registro de Bacheo y Pavimentación']. «Reportes de Fallas en Alumbrado Público» en la posición 2.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-03.png",
+      "nota": "",
+      "hora": "22:23:43"
+    },
+    "CP-04": {
+      "obtenido": "Tarjetas: 0. Estado vacío visible: sí. Texto: «No encontramos datos para esta búsqueda» con sugerencias.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-04.png",
+      "nota": "",
+      "hora": "22:23:44"
+    },
+    "CP-05": {
+      "obtenido": "1 carácter → 422; 2 → 200; 300 → 200; 301 → 422.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-05.png",
+      "nota": "",
+      "hora": "22:23:44"
+    },
+    "CP-06": {
+      "obtenido": "Texto: «13 conjuntos encontrados». 13 tarjetas, de otra categoría: 0. Orden alfabético: sí (de «Árboles Protegidos» a «Viveros Municipales»).",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-06.png",
+      "nota": "",
+      "hora": "22:23:49"
+    },
+    "CP-07": {
+      "obtenido": "Archivos: 5167d1f6-a031-5658-8bae-ffe0879ce129.csv (válido), 5167d1f6-a031-5658-8bae-ffe0879ce129.json (válido), 5167d1f6-a031-5658-8bae-ffe0879ce129.xml (válido), 5167d1f6-a031-5658-8bae-ffe0879ce129.geojson (válido). Contador: 12 → 16.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-07.png",
+      "nota": "",
+      "hora": "22:23:51"
+    },
+    "CP-08": {
+      "obtenido": "Mensaje: «Gracias. Registramos tu reporte con el folio #10.». API: 201, estado «abierto», folio 10.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-08.png",
+      "nota": "",
+      "hora": "22:23:52"
+    },
+    "CP-09": {
+      "obtenido": "9 caracteres: no se envió, aviso «Please lengthen this text to 10 characters or more (you are currently using 9 characters).». 10 caracteres: 201, «Gracias. Registramos tu reporte con el folio #11.».",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-09-9caracteres.png; evidencias/CP-09.png",
+      "nota": "",
+      "hora": "22:23:56"
+    },
+    "CP-10": {
+      "obtenido": "API: 201. Mensaje en pantalla: «¡Mensaje recibido con éxito! El equipo de transparencia lo revisará pronto.». URL sin recargar: http://localhost:8080/contacto.html.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-10.png",
+      "nota": "",
+      "hora": "22:23:57"
+    },
+    "CP-11": {
+      "obtenido": "Paso 3: enviado al servidor: no; avisos del navegador: nombre «», correo «Please enter a part following '@'. 'ciudadana.qa@' is incomplete.», mensaje «». Paso 4 (correo válido, nombre de 2 y mensaje de 9): respuesta del servidor ninguna (no se envió), avisos del navegador {'#nombreContacto': '', '#mensajeContacto': ''}, mensaje en pantalla «Por favor ingresa tu nombre completo (mínimo 3 caracteres).».",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-11-paso3.png; evidencias/CP-11.png",
+      "nota": "",
+      "hora": "22:24:02"
+    },
+    "CP-12": {
+      "obtenido": "admin.html sin sesión → termina en http://localhost:8080/login.html; datos del panel visibles: no. /api/admin/reportes → 401 {\"detail\":\"No se encontró la sesión activa\"}.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-12-panel.png; evidencias/CP-12.png",
+      "nota": "",
+      "hora": "22:24:05"
+    },
+    "CP-13": {
+      "obtenido": "usuario real: 401, «Usuario o contraseña incorrectos.»; no_existe_qa: 401, «Usuario o contraseña incorrectos.». Sigue en http://localhost:8080/login.html.",
+      "propuesto": "Fallido",
+      "evidencia": "evidencias/CP-13.png",
+      "nota": "",
+      "hora": "22:24:08"
+    },
+    "CP-14": {
+      "obtenido": "Login → 200. Panel en admin.html, pestaña Resumen, total publicados «76».",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-14.png",
+      "nota": "",
+      "hora": "22:24:11"
+    },
+    "CP-15": {
+      "obtenido": "Fila en el buzón: «Ciudadana QA\tciudadana.qa@ejemplo.com\tPrueba QA: ¿cada cuánto se actualizan los datos de bacheo?\t28 nov 2026, 10:23 p.m.\tBorrar».",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-15.png",
+      "nota": "",
+      "hora": "22:24:12"
+    },
+    "CP-16": {
+      "obtenido": "Reporte #10: «Revisar» → En revisión; «Resolver» → Resuelto; botones de estado restantes: 0. PATCH a «abierto» → 409 {\"detail\": \"Un reporte resuelto no se puede reabrir ni modificar.\"}.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-16.png",
+      "nota": "",
+      "hora": "22:24:17"
+    },
+    "CP-17": {
+      "obtenido": "Alta editor_qa → 201 «¡Funcionario registrado!», en la tabla con rol 'EDITOR'. Alta repetida → 409 «El nombre de usuario ya existe en el sistema.». Auto-baja del administrador → 400 {\"detail\": \"No puedes eliminar tu propia cuenta mientras estás en sesión.\"}.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-17.png",
+      "nota": "",
+      "hora": "22:24:21"
+    },
+    "CP-18": {
+      "obtenido": "Publicar → 201, «¡Éxito! Dataset publicado (ID: 2b598b6a-8bbb-49f5-a460-b19c9aad742e)». En Gestionar Catálogo: sí. Búsqueda «parques pequeños en terrenos vacíos» → primeras 5: ['Parques de bolsillo QA', 'Mantenimiento de Áreas Verdes', 'Bebederos Públicos', 'Refugios de Fauna Silvestre', 'Red de Ciclovías'].",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-18.png; evidencias/CP-18-busqueda.png",
+      "nota": "",
+      "hora": "22:24:27"
+    },
+    "CP-19": {
+      "obtenido": "Publicar el mismo archivo → 409, «Error: Este dataset ya fue subido anteriormente (Duplicado detectado).».",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-19.png",
+      "nota": "",
+      "hora": "22:24:30"
+    },
+    "CP-20": {
+      "obtenido": "Publicar un PNG renombrado a .csv → 400, «Error: El contenido del archivo no es un CSV válido.».",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-20.png",
+      "nota": "",
+      "hora": "22:24:31"
+    },
+    "CP-21": {
+      "obtenido": "admin.html con la cookie alterada → termina en http://localhost:8080/login.html. /api/auth/me → 401 {\"detail\":\"Token expirado o inválido\"}.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-21-panel.png; evidencias/CP-21.png",
+      "nota": "",
+      "hora": "22:24:33"
+    },
+    "CP-22": {
+      "obtenido": "Login editor → 200. Reportes: botones para atender 10, botones «Borrar» 0. DELETE dataset → 403 {\"detail\": \"Acceso denegado: se requiere rol de administrador.\"}. GET usuarios → 403 {\"detail\": \"Acceso denegado: se requiere rol de administrador.\"}. Formulario de publicar disponible: sí.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-22.png",
+      "nota": "",
+      "hora": "22:24:40"
+    },
+    "CP-23": {
+      "obtenido": "DELETE → 200. Filas con el dataset en Gestionar Catálogo: 0. Búsqueda «parques pequeños en terrenos vacíos» → ['Mantenimiento de Áreas Verdes', 'Bebederos Públicos', 'Refugios de Fauna Silvestre', 'Red de Ciclovías'].",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-23.png; evidencias/CP-23-busqueda.png",
+      "nota": "",
+      "hora": "22:24:46"
+    },
+    "CP-24": {
+      "obtenido": "Encabezado del CSV: ['ID', 'Usuario', 'Accion', 'Detalles', 'Fecha_Hora_UTC']. Filas con «Parques de bolsillo QA»: 4 → [['20', 'admin_leon', 'Eliminación', 'Parques de bolsillo QA (ID: 2b598b6a...)', '2026-11-29 04:24:42'], ['19', 'admin_leon', 'Publicación', 'Parques de bolsillo QA (Dirección General de Obra Pública)', '2026-11-29 04:24:23'], ['14', 'admin_leon', 'Eliminación', 'Parques de bolsillo QA (ID: f699802a...)', '2026-11-29 04:19:21'], ['13', 'admin_leon', 'Publicación', 'Parques de bolsillo QA (Dirección General de Obra Pública)', '2026-11-29 04:19:02']]. En «Últimas Acciones»: sí.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-24.png",
+      "nota": "",
+      "hora": "22:24:47"
+    },
+    "CP-25": {
+      "obtenido": "/: Server «nginx», X-Frame-Options DENY, nosniff nosniff, HSTS sí, Permissions-Policy sí, COOP same-origin, CORP same-origin, frame-ancestors sí; /api/status: Server «nginx», X-Frame-Options DENY, nosniff nosniff, HSTS sí, Permissions-Policy sí, COOP same-origin, CORP same-origin, frame-ancestors sí. En /openapi.json: usuario administrador real no aparece, contraseña del administrador no aparece, contraseña de ejemplo anterior no aparece.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-25.png",
+      "nota": "",
+      "hora": "22:24:50"
+    },
+    "CP-26": {
+      "obtenido": "intento 1: 401 «Usuario o contraseña incorrectos.»; intento 2: 401 «Usuario o contraseña incorrectos.»; intento 3: 401 «Usuario o contraseña incorrectos.»; intento 4: 401 «Usuario o contraseña incorrectos.»; intento 5: 401 «Usuario o contraseña incorrectos.»; intento 6: 429 «Demasiados intentos. Espera un minuto e inténtalo de nuevo.».",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-26.png",
+      "nota": "Códigos correctos",
+      "hora": "22:25:56"
+    },
+    "CP-27": {
+      "obtenido": "10 búsquedas: códigos [200]; tiempos (ms) [40, 22, 25, 21, 24, 23, 20, 21, 23, 22]; promedio 24 ms; máximo 40 ms.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-27.png",
+      "nota": "",
+      "hora": "22:26:58"
+    },
+    "CP-28": {
+      "obtenido": "Letra: 16px → 19.2px tras 2 clics en «Aumentar tamaño de fuente». A 375 px: ancho del contenido 375 px, ventana 375 px.",
+      "propuesto": "Aprobado",
+      "evidencia": "evidencias/CP-28-letra.png; evidencias/CP-28.png",
+      "nota": "",
+      "hora": "22:27:00"
+    }
+  }
+}
