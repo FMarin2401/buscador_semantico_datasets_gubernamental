@@ -676,6 +676,12 @@ cd api && pytest                    # Sin Docker, con el entorno virtual
 
 ---
 
+### Pruebas de sistema
+
+Además de `pytest`, la matriz de casos de sistema del Tema 10 vive en `docs/pruebas/`: `contexto_pruebas.md` (23 requisitos con su documento fuente), `casos.json` (28 casos, fuente de `matriz_pruebas.xlsx`, generado con `llenar_matriz.py` sobre la plantilla del curso), `ejecutar_casos.py` (los ejecuta en Chromium con Playwright, respeta los límites de peticiones y toma una captura por caso en `evidencias/`) y `LEEME.md` con el resumen de la ejecución.
+
+---
+
 ## 12. Scripts de ingesta y evaluación
 
 Se pueden ejecutar desde cualquier carpeta: cada script se ubica en la raíz del proyecto. Las rutas y las categorías oficiales del pipeline están en `scripts/config_pipeline.py`.

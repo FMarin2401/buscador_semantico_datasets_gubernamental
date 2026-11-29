@@ -36,7 +36,9 @@ api/                    Backend (contenedor "api")
 frontend/               Contenedor "frontend": *.html (Jinja2), css/, js/, render.py, nginx.conf
 db/seed/                Datos de ejemplo: catalogo_maestro.csv + 75 CSV del municipio
 db/objetos_bd.sql       Índice y vista de PostgreSQL con su justificación
-docs/                   Documentación técnica, solicitudes_cambio.md, entrega/ (DDA, Diseño de API, diagramas)
+docs/                   Documentación técnica, solicitudes_cambio.md, seguridad.md, entrega/ (DDA, Diseño de API, diagramas)
+  pruebas/              Contexto de pruebas, matriz del Tema 10 (casos.json → matriz_pruebas.xlsx), evidencias y ejecutar_casos.py
+  evidencias/           Reportes de seguridad antes/después y escanear.sh
 docker-compose.yml      db + api + frontend; solo frontend publica puerto (8080)
 Dockerfile.azure        Imagen de un solo contenedor (API + frontend) para Azure; la base es el PostgreSQL de DATABASE_URL
 azure/                  Despliegue en Azure: config.sh (nombres y etiquetas), crear_infraestructura, desplegar, gobierno, verificar
@@ -55,6 +57,8 @@ docker compose down -v                    # Borrar todo y volver a los datos de 
 python3 docs/entrega/armar_entrega.py     # Armar la carpeta de entrega 00–08 (con la app levantada)
 azure/desplegar.sh vN                     # Publicar la versión vN en Azure (construye, sube, despliega y verifica)
 azure/verificar.sh                        # Comprobar el despliegue público
+python docs/pruebas/ejecutar_casos.py     # Ejecutar la matriz de casos en Chromium (requiere playwright)
+python docs/pruebas/llenar_matriz.py      # Regenerar matriz_pruebas.xlsx desde casos.json
 
 # Sin Docker (desde api/, con el venv de la raíz: source ../env/bin/activate)
 uvicorn app.main:app --reload             # http://localhost:8000 con SQLite y el frontend

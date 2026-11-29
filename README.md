@@ -124,6 +124,10 @@ docker compose exec api pytest
 
 Ejecuta la suite de `api/tests/` (76 pruebas) en una base temporal, sin tocar los datos de la aplicación. Incluye las reglas de negocio y sus pruebas negativas, por ejemplo reabrir un reporte resuelto (`409`) o publicar dos veces el mismo archivo (`409`), y las de seguridad (`test_seguridad.py`): 401 y 403, cabeceras, CORS y registro de eventos.
 
+### Pruebas de sistema
+
+La matriz de casos del Tema 10 está en [`docs/pruebas/`](docs/pruebas/LEEME.md): contexto de pruebas con los requisitos y su documento fuente, 28 casos en la plantilla del curso (`matriz_pruebas.xlsx`), una captura por caso y el script que los ejecuta en Chromium con Playwright (`python docs/pruebas/ejecutar_casos.py`, con la app levantada).
+
 ## Seguridad
 
 La aplicación se escaneó con Gitleaks, Bandit, pip-audit, Semgrep, Trivy y ZAP antes y después de corregir (Tema 9). La matriz de hallazgos con su categoría OWASP Top 10:2025, la decisión de cada uno y la comparación antes/después están en [`docs/seguridad.md`](docs/seguridad.md); las correcciones son las solicitudes de cambio SC-002 a SC-007 de [`docs/solicitudes_cambio.md`](docs/solicitudes_cambio.md). Para repetir los escaneos con la app levantada:
