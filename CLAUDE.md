@@ -15,7 +15,7 @@ Proyecto del 2.º parcial de Ingeniería de Software (Ibero León). La rúbrica 
 | Frontend | HTML (plantillas Jinja2 renderizadas a estático), CSS Mobile-First, JavaScript sin frameworks, Chart.js; servido por **nginx** |
 | API | Python 3.12, **FastAPI**, Pydantic, SQLAlchemy 2, Alembic, SlowAPI, PyJWT, pwdlib (Argon2), pandas |
 | ML | `intfloat/multilingual-e5-small` (sentence-transformers, CPU) y **ChromaDB** embebida (distancia coseno) |
-| Base de datos | **PostgreSQL 16** en docker compose; SQLite en Azure y en desarrollo sin Docker |
+| Base de datos | **PostgreSQL 16**: en docker compose y en Azure (Flexible Server `psql-buscador-1924051`); SQLite en desarrollo sin Docker y en las pruebas |
 | Ingesta offline | Google Gemini (`google-genai`) genera los metadatos de los CSV del municipio |
 | Infraestructura | Docker Compose (3 servicios); Azure Container Apps para la demo pública (un solo contenedor) |
 | Pruebas | pytest + `TestClient` de FastAPI |
@@ -38,7 +38,7 @@ db/seed/                Datos de ejemplo: catalogo_maestro.csv + 75 CSV del muni
 db/objetos_bd.sql       Índice y vista de PostgreSQL con su justificación
 docs/                   Documentación técnica, solicitudes_cambio.md, entrega/ (DDA, Diseño de API, diagramas)
 docker-compose.yml      db + api + frontend; solo frontend publica puerto (8080)
-Dockerfile.azure        Imagen de un solo contenedor (API + frontend + SQLite) para Azure
+Dockerfile.azure        Imagen de un solo contenedor (API + frontend) para Azure; la base es el PostgreSQL de DATABASE_URL
 ```
 
 ## Comandos frecuentes
@@ -82,7 +82,7 @@ python scripts/migrate_chroma.py --simular
 3. **Índice o vista nuevos** se documentan también en `db/objetos_bd.sql` con su justificación.
 4. **Cabeceras de seguridad:** la CSP de las páginas está en `api/app/main.py` y duplicada en `frontend/nginx.conf` (dentro de `location /`, nunca a nivel `server`, o `/docs` queda en blanco). Si cambia una, cambiar la otra.
 5. **Antes de dar algo por terminado:** pruebas en verde dentro del contenedor, revisar en el navegador las pantallas afectadas (sin errores de consola), y para cambios de infraestructura, levantar desde un clon limpio con `cp .env.example .env && docker compose up --build`.
-6. **Azure se queda con SQLite y un solo contenedor** (`Dockerfile.azure`, réplicas 0 a 1): es una demo de cuenta estudiantil sin costo. No proponer PostgreSQL administrado ni almacenamiento pagado en Azure.
+6. **Azure usa un solo contenedor** (`Dockerfile.azure`, réplicas 0 a 1) y el **PostgreSQL Flexible Server B1ms** gratuito de Azure for Students (32 GB, sin alta disponibilidad ni respaldo geo-redundante: salirse de esa configuración genera cobro). `DATABASE_URL` va como secreto del Container App con `?sslmode=require`; nunca en el repo. ChromaDB y los CSV siguen dentro de la imagen: lo que se publique desde el panel en Azure se pierde al reiniciar. No proponer servicios de pago.
 7. **Toda solicitud de cambio** se registra en `docs/solicitudes_cambio.md` (folio, descripción, reglas, impacto por capa, estado) y se agrega a la sección siguiente de este archivo.
 8. Actualizar `README.md` y `docs/Documentación_Técnica_Buscador.md` en el mismo PR cuando cambie el comportamiento, la estructura o los comandos.
 

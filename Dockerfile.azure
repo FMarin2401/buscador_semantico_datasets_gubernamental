@@ -1,4 +1,5 @@
-# Imagen para Azure Container Apps: API y frontend en un solo contenedor, con SQLite efímera.
+# Imagen para Azure Container Apps: API y frontend en un solo contenedor. La base relacional es el PostgreSQL
+# Flexible Server indicado en DATABASE_URL (secreto del Container App); sin DATABASE_URL usa SQLite efímera.
 # Se construye desde la raíz del repositorio:
 #   docker build -f Dockerfile.azure -t acrportaldatos6462.azurecr.io/portal-datos-leon:vN .
 # Para docker compose (tres contenedores) se usan api/Dockerfile y frontend/Dockerfile.

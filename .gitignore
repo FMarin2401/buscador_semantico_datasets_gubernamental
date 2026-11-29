@@ -28,3 +28,7 @@ salida_entrega/
 
 # Capturas de la entrega: pueden mostrar datos personales; viajan solo en la carpeta de OneDrive
 docs/entrega/07_Evidencias/*.png
+
+# Material del curso (criterios, retroalimentación, temas, plantillas) y entregables con datos personales
+curso/
+docs/entrega/08_Presentacion/*.pdf

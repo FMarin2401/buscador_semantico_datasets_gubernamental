@@ -161,7 +161,7 @@ alembic upgrade head                                         # O simplemente rei
 
 ## Despliegue en Azure
 
-La demo pública usa un solo contenedor con SQLite (`Dockerfile.azure`). Los detalles están en la sección 15 de [la documentación técnica](docs/Documentación_Técnica_Buscador.md).
+La demo pública usa un solo contenedor con la API y el frontend (`Dockerfile.azure`) en Azure Container Apps, y un **Azure Database for PostgreSQL Flexible Server** como base relacional (usuarios, bitácora, mensajes, descargas y reportes persisten entre reinicios). Los detalles están en la sección 15 de [la documentación técnica](docs/Documentación_Técnica_Buscador.md).
 
   ---
 Desarrollado por [Francisco Marin Castillo](https://frankmarincas.dev/)

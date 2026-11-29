@@ -111,7 +111,7 @@ flowchart LR
 - **api**: FastAPI con el modelo de embeddings y ChromaDB embebida (volúmenes `chroma` y `raw`). Antes de iniciar, ejecuta `scripts/migrate_chroma.py` sobre la semilla de `db/seed/`.
 - **db**: PostgreSQL en una red `internal`: no tiene salida a internet ni es accesible desde el host; solo la API lo alcanza. El esquema lo crea Alembic al arrancar la API.
 
-En Azure se usa un solo contenedor (`Dockerfile.azure`) con API y frontend juntos y SQLite: ver [15. Despliegue con Docker](#15-despliegue-con-docker).
+En Azure se usa un solo contenedor (`Dockerfile.azure`) con API y frontend juntos y un PostgreSQL Flexible Server: ver [15. Despliegue con Docker](#15-despliegue-con-docker).
 
 ### Persistencia híbrida
 
@@ -827,11 +827,12 @@ docker compose up --build
 | URL de Azure | https://app-buscador-datos.reddune-b857c04d.mexicocentral.azurecontainerapps.io (sigue funcionando junto al dominio) |
 | DNS | Cloudflare: `CNAME buscador` → URL de Azure y `TXT asuid.buscador` con el código de verificación. El proxy de Cloudflare debe quedar **apagado** ("DNS only"): con él encendido, Azure no puede emitir el certificado y todas las visitas llegarían con IPs de Cloudflare, lo que rompería el rate limit |
 | Registro | `acrportaldatos6462.azurecr.io/portal-datos-leon` (ACR Basic) |
-| Versión desplegada | **`v8`** (desde 2026-11-01, la misma versión del 2.º parcial construida con `Dockerfile.azure`: SC-001, tabla `datasets` con llaves foráneas y Swagger completo, en un solo contenedor con SQLite). En el registro se conservan `v7` (rediseño del frontend), `v6` (fases 1 a 6 y e5) y `v5` (anterior a la revisión, con MiniLM) |
+| Versión desplegada | **`v9`** (desde 2026-11-28: la `v8` del 2.º parcial conectada a PostgreSQL, con `pool_pre_ping`). En el registro se conservan `v8` (SQLite efímera), `v7` (rediseño del frontend), `v6` (fases 1 a 6 y e5) y `v5` (anterior a la revisión, con MiniLM) |
 | Recursos | 1 vCPU, 2 GiB |
-| Escala | Mínimo 0, máximo **1** réplica: se apaga cuando nadie lo usa (la primera visita espera la carga del modelo) y con una sola réplica la SQLite y el rate limit son consistentes |
-| Base relacional | SQLite dentro del contenedor (sin `DATABASE_URL`): los usuarios se recrean desde `ADMIN_USER`/`ADMIN_PASSWORD` y los datos del panel se pierden al reiniciar (aceptado para la demo) |
-| Variables | `ENVIRONMENT=production`, `ALLOWED_ORIGINS`; `SECRET_KEY` y `ADMIN_PASSWORD` como **secretos** del Container App (`secretRef`) |
+| Escala | Mínimo 0, máximo **1** réplica: se apaga cuando nadie lo usa (la primera visita espera la carga del modelo) y con una sola réplica la ChromaDB de la imagen y el rate limit son consistentes |
+| Base relacional | **Azure Database for PostgreSQL Flexible Server** `psql-buscador-1924051` (PostgreSQL 16, Burstable B1ms, 32 GB sin auto-crecimiento, respaldo de 7 días, sin alta disponibilidad ni respaldo geo-redundante: la configuración del beneficio gratuito de Azure for Students). Base `portal_datos`; firewall con los servicios de Azure y la IP del administrador; SSL obligatorio. Etiquetas `alumno`, `curso` y `ambiente`. El Container App la recibe en `DATABASE_URL` (secreto `database-url`). Usuarios, bitácora, mensajes, descargas y reportes persisten entre reinicios |
+| Límite conocido | ChromaDB y `data/raw` siguen dentro de la imagen. Un dataset publicado o editado desde el panel funciona mientras el contenedor esté encendido, pero al reiniciar vuelve el catálogo de la imagen y la sincronización retira de PostgreSQL lo que no esté en él (con sus descargas y reportes). Para conservarlos haría falta un volumen de Azure Files para `data/` |
+| Variables | `ENVIRONMENT=production`, `ALLOWED_ORIGINS`; `SECRET_KEY`, `ADMIN_PASSWORD` y `DATABASE_URL` como **secretos** del Container App (`secretRef`) |
 | Probes | **Startup** y **readiness** en `/api/health/ready` (el tráfico solo llega cuando el modelo cargó y el índice es compatible); **liveness** en `/api/health/live` |
 
 Para publicar una versión nueva:
@@ -877,6 +878,32 @@ Verificado en `buscador.frankmarincas.dev`: readiness `200` con los tres compone
 
 Para volver a la versión anterior: `az containerapp update ... --image acrportaldatos6462.azurecr.io/portal-datos-leon:v7`.
 
+### PostgreSQL y despliegue de `v9` (2026-11-28)
+
+Se creó el Flexible Server (fue necesario registrar el proveedor `Microsoft.DBforPostgreSQL` en la suscripción):
+
+```bash
+az provider register -n Microsoft.DBforPostgreSQL --wait
+az postgres flexible-server create -g rg-portal-datos -n psql-buscador-1924051 -l mexicocentral \
+  --tier Burstable --sku-name Standard_B1ms --storage-size 32 --storage-auto-grow Disabled --version 16 \
+  --backup-retention 7 --geo-redundant-backup Disabled --zonal-resiliency Disabled \
+  --admin-user portaladmin --admin-password "<contraseña>" --public-access 0.0.0.0 \
+  --tags alumno=192405-1 curso=ingsw-2026 ambiente=dev --yes
+az postgres flexible-server db create -g rg-portal-datos --server-name psql-buscador-1924051 --name portal_datos
+az postgres flexible-server firewall-rule create -g rg-portal-datos --server-name psql-buscador-1924051 \
+  --name <nombre-regla> --start-ip-address <ip> --end-ip-address <ip>
+az containerapp secret set -n app-buscador-datos -g rg-portal-datos \
+  --secrets "database-url=postgresql+psycopg2://portaladmin:<contraseña>@psql-buscador-1924051.postgres.database.azure.com:5432/portal_datos?sslmode=require"
+az containerapp update -n app-buscador-datos -g rg-portal-datos \
+  --image acrportaldatos6462.azurecr.io/portal-datos-leon:v9 --set-env-vars DATABASE_URL=secretref:database-url
+```
+
+`--public-access 0.0.0.0` crea la regla que admite solo a los servicios de Azure; nunca se abre el rango completo. Antes de desplegar, `alembic upgrade head` y `alembic check` se ejecutaron contra el servidor: 6 tablas, la vista `v_resumen_datasets` y el índice `ix_reportes_estado_fecha`, sin operaciones pendientes. La única modificación de código es `pool_pre_ping=True` en `app/db_core/connection.py`, porque Azure cierra las conexiones inactivas.
+
+Verificado: readiness `200` con `db_relacional` en `ok`; PostgreSQL con el administrador inicial y los 75 datasets sincronizados; un reporte creado con `POST /api/datasets/{id}/reportes` siguió en la base después de reiniciar la revisión (réplica nueva). 60 pruebas en verde.
+
+Para volver a SQLite efímera: `az containerapp update ... --image ...:v8 --remove-env-vars DATABASE_URL`.
+
 ### Dominio propio (2026-10-22)
 
 La app se recreó en el entorno `env-buscador` (WorkloadProfiles) con la misma imagen `v6`, los mismos secretos, probes y escala, y se enlazó `buscador.frankmarincas.dev` con un certificado administrado (emitido por DigiCert). Verificado por el dominio: certificado válido, página de inicio, readiness, búsqueda y login. La app y el entorno Express originales se borraron después.
@@ -888,7 +915,7 @@ Marcado = aplicado en el despliegue actual de Azure.
 - [x] Definir `ENVIRONMENT=production` (activa la cookie `Secure`).
 - [x] Usar una `SECRET_KEY` larga y aleatoria.
 - [x] Ajustar `ALLOWED_ORIGINS` al dominio real.
-- [ ] Configurar `DATABASE_URL` hacia PostgreSQL. *No aplica a la demo: se decidió seguir con SQLite efímera.*
+- [x] Configurar `DATABASE_URL` hacia PostgreSQL (Flexible Server, desde `v9`).
 - [x] Servir detrás de HTTPS (la cabecera HSTS ya está activa).
 - [x] Re-indexar con `migrate_chroma.py` antes de construir la imagen si cambió el modelo o el catálogo.
 - [ ] Respaldar periódicamente `api/data/chroma_db` y `api/data/raw`. *Importante: `api/data/` no está en git y la imagen copia la Chroma local, así que la copia de tu máquina es la única. Hay un respaldo de la versión MiniLM en `~/.cache/respaldo_chroma_minilm_2026-10-22`.*
@@ -946,7 +973,7 @@ El análisis detallado de la evaluación y del cambio de modelo está en `eval/e
 |---|---|---|
 | 1 | IP en los logs de acceso | Los logs de Uvicorn muestran la primera IP de `X-Forwarded-For`. En Azure es la real porque el ingress reemplaza la cabecera, pero detrás de otro proxy podría ser falsa. El rate limit ya no depende de ella |
 | 2 | Rate limit por réplica | SlowAPI cuenta en memoria y se reinicia con cada arranque. Con el máximo de 1 réplica es suficiente; si se escala, usar `storage_uri="redis://..."` |
-| 3 | Persistencia en Azure Container Apps | Sin volumen ni PostgreSQL, los datasets subidos desde el panel, los usuarios creados, la bitácora y `logs/auditoria.log` se pierden cada vez que el contenedor se apaga (también al escalar a 0). Es aceptable mientras el despliegue sea de demostración; la opción más directa sería un PostgreSQL con **pgvector** |
+| 3 | Persistencia en Azure Container Apps | Desde `v9` la base relacional es un PostgreSQL Flexible Server y persiste. Siguen dentro del contenedor ChromaDB, `data/raw` y `logs/auditoria.log`: los datasets publicados o editados desde el panel y el log de archivo se pierden al reiniciar (la bitácora en base sí se conserva). La opción más directa sería un volumen de Azure Files para `data/`, o mover los vectores a PostgreSQL con **pgvector** |
 | 4 | Umbral fijo | Las distancias de los aciertos y de las consultas ajenas se traslapan: con 0.19 quedan 6 aciertos ocultos por muy poco y 5 consultas ajenas aceptadas. Un umbral relativo o un re-ranker podrían mejorarlo |
 | 5 | Nombres propios locales | 5 consultas siguen fuera del Top-5, casi todas por nombres que un modelo general no conoce ("oruga", "Tota Carbajal", "Poliforum"). Candidatas para **fine-tuning** o **búsqueda híbrida** (BM25 + embeddings) |
 | 6 | `analyze_csv.py` sin prueba real | La salida estructurada y los reintentos se probaron con un cliente simulado; falta una corrida contra la API de Gemini |
@@ -954,5 +981,5 @@ El análisis detallado de la evaluación y del cambio de modelo está en `eval/e
 | 8 | Pruebas del frontend | La API tiene una suite de pytest (sección 11.1); el frontend se probó con Playwright durante el desarrollo, pero esas pruebas no están en el repositorio |
 | 9 | Configuración dispersa | `load_dotenv()` solo se llama en `auth.py` (y en `analyze_csv.py`). `main.py` lee `ADMIN_USER` porque importa `auth.py` antes del `lifespan`: funciona, pero depende del orden de los imports. Se puede centralizar con `pydantic-settings`, que ya está en `requirements.txt` |
 | 10 | Tamaño de la imagen | ~3.8 GB, de los que ~1 GB son PyTorch y sus dependencias. Se podría reducir con ONNX Runtime (ya instalado por ChromaDB) y quitando `build-essential` de los Dockerfile |
-| 11 | Llaves foráneas en SQLite | SQLite (Azure y desarrollo local) no aplica llaves foráneas por defecto; el ORM borra en cascada descargas y reportes, pero un `ON DELETE SET NULL` hacia `usuarios` no se aplica ahí. En PostgreSQL se aplican todas |
+| 11 | Llaves foráneas en SQLite | SQLite (desarrollo local y pruebas) no aplica llaves foráneas por defecto; el ORM borra en cascada descargas y reportes, pero un `ON DELETE SET NULL` hacia `usuarios` no se aplica ahí. En PostgreSQL se aplican todas |
 | 12 | Vista y migraciones en SQLite | En SQLite, Alembic modifica una tabla recreándola (modo *batch*); si la tabla la usa `v_resumen_datasets`, una migración futura tendrá que borrar la vista antes y volver a crearla después |
