@@ -5,8 +5,10 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 if DATABASE_URL:
-    # Producción: Azure Database for PostgreSQL 
-    engine = create_engine(DATABASE_URL)
+    # PostgreSQL: el de docker compose o Azure Database for PostgreSQL (con ?sslmode=require en la URL).
+    # pool_pre_ping valida la conexión antes de usarla: Azure cierra las conexiones inactivas y, sin esto,
+    # la primera petición después de un rato fallaría con "server closed the connection unexpectedly".
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 else:
     # Desarrollo local: SQLite
     DB_DIR = "data"
