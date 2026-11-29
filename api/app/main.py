@@ -225,9 +225,13 @@ async def agregar_cabeceras_seguridad(request: Request, call_next):
 class EstadoServidor(BaseModel):
     mensaje: str = Field(examples=["Servidor en línea."])
 
+    model_config = ConfigDict(json_schema_extra={"examples": [{"mensaje": "Servidor en línea."}]})
+
 
 class EstadoVida(BaseModel):
     status: Literal["alive"]
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"status": "alive"}]})
 
 
 class Componentes(BaseModel):

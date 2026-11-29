@@ -19,7 +19,7 @@ El diagrama de despliegue está en la página «Despliegue en Azure» del DAR: [
 | Container App | `app-buscador-datos` | 1 vCPU, 2 GiB, de 0 a 1 réplica, ingress HTTPS externo al puerto 8000, sondas de startup, readiness y liveness |
 | Entorno de Container Apps | `env-buscador` | Modo WorkloadProfiles, perfil Consumption (admite dominio propio y certificado administrado) |
 | PostgreSQL Flexible Server | `psql-buscador-1924051` | PostgreSQL 16, Burstable B1ms, 32 GB, respaldo de 7 días, sin alta disponibilidad ni respaldo geo-redundante; base `portal_datos` |
-| Container Registry | `acrportaldatos6462` | Nivel Basic, sin usuario administrador (el Container App descarga con su identidad administrada); repositorio `portal-datos-leon` (etiquetas `v5` a `v10`) |
+| Container Registry | `acrportaldatos6462` | Nivel Basic, sin usuario administrador (el Container App descarga con su identidad administrada); repositorio `portal-datos-leon` (etiquetas `v5` a `v11`) |
 | Log Analytics | `workspace-rgportaldatosCgMw` | Logs del entorno (lo creó Azure con nombre aleatorio) |
 | Presupuesto | `presupuesto-buscador-mensual` | 10 USD al mes sobre la suscripción, alertas por correo al 50, 75 y 90 % |
 | Rol | Lector (*Reader*) | Profesor de la materia, con alcance en el grupo de recursos |
@@ -70,7 +70,7 @@ azure/desplegar.sh --sin-construir v9   # volver a la versión anterior (antes d
 azure/verificar.sh
 ```
 
-Resultado del 2026-11-28 con `v10`: las 9 verificaciones en `OK`.
+Resultado del 2026-11-29 con `v11`: las 9 verificaciones en `OK`.
 
 ## Costos
 

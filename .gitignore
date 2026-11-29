@@ -32,3 +32,7 @@ docs/entrega/07_Evidencias/*.png
 # Material del curso (criterios, retroalimentación, temas, plantillas) y entregables con datos personales
 curso/
 docs/entrega/08_Presentacion/*.pdf
+# Entrega final: capturas del portal de Azure y presentación (pueden mostrar datos personales); viajan solo en OneDrive
+docs/entrega/08_Nube/capturas/
+docs/entrega/11_Presentacion/*.pdf
+docs/entrega/11_Presentacion/*.pptx

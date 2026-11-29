@@ -7,7 +7,7 @@ from app.db_core.models import MensajeContactoModel
 from app.db_core.auditoria import registrar_evento_auditoria
 from app.api.auth import verificar_token, requiere_admin
 from app.limiter import limiter
-from app.api.esquemas import MensajeRespuesta, ERROR_401, ERROR_403, ERROR_429, error
+from app.api.esquemas import MensajeRespuesta, ERROR_401, ERROR_403, ERROR_429, error, exito
 
 router = APIRouter(tags=["Contacto"])
 
@@ -48,7 +48,7 @@ class ListaMensajes(BaseModel):
     response_model=MensajeRespuesta,
     summary="Enviar un mensaje al buzón ciudadano",
     description="Público. Nombre de 3 a 100 caracteres, correo válido y mensaje de 10 a 2000 caracteres. Límite: 5 mensajes por minuto por IP.",
-    responses={429: ERROR_429},
+    responses={201: exito("Mensaje enviado exitosamente"), 429: ERROR_429},
 )
 @limiter.limit("5/minute")
 def enviar_mensaje(request: Request, datos: MensajeSchema, db: Session = Depends(get_db)):
@@ -81,7 +81,7 @@ def listar_mensajes(
     response_model=MensajeRespuesta,
     summary="Eliminar un mensaje del buzón",
     description="Queda registrado en la bitácora. Solo administradores.",
-    responses={401: ERROR_401, 403: ERROR_403, 404: error("El mensaje no existe", "Mensaje no encontrado.")},
+    responses={200: exito("Mensaje eliminado exitosamente"), 401: ERROR_401, 403: ERROR_403, 404: error("El mensaje no existe", "Mensaje no encontrado.")},
 )
 def eliminar_mensaje(
     id_mensaje: int,

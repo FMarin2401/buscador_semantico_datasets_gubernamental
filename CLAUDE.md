@@ -27,7 +27,7 @@ api/                    Backend (contenedor "api")
   app/main.py           App, lifespan (migraciones, admin inicial, sincronización, warm-up), CORS, CSP, health checks
   app/api/              Routers: search, manipulate_datasets, reportes (SC-001), auth, users, contact, pages, esquemas
   app/db_core/          connection, models (FK y CHECK), migraciones, sincronizacion (ChromaDB -> tabla datasets), auditoria
-  app/nlp_model.py      Modelo, prefijos query:/passage:, umbral de distancia (0.19)
+  app/nlp_model.py      Modelo, prefijos query:/passage:, umbral de distancia (0.19) y margen relativo al mejor (0.025)
   app/db_chroma.py      Cliente y colección de ChromaDB
   alembic/versions/     0001 esquema inicial, 0002 integridad referencial y reportes
   scripts/              analyze_csv (Gemini), migrate_chroma (indexa db/seed), evaluate_model, comparar_modelos

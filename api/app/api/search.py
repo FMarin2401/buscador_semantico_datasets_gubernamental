@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.catalogo import CATEGORIAS
 from app.limiter import limiter
 from app.db_chroma import buscar_similares, coleccion
-from app.nlp_model import generar_embedding_consulta, UMBRAL_DISTANCIA
+from app.nlp_model import generar_embedding_consulta, UMBRAL_DISTANCIA, MARGEN_RELATIVO
 from app.db_core.models import DescargasDatasetModel
 from app.db_core.connection import get_db
 from app.api.esquemas import ERROR_429
@@ -83,6 +83,18 @@ def formatear_dataset(id_dataset: str, titulo: str, meta: dict, distancia: float
     }
 
 
+def filtrar_por_relevancia(candidatos: list, umbral: float = UMBRAL_DISTANCIA, margen: float = MARGEN_RELATIVO) -> list:
+    """
+    Recibe (id, documento, metadatos, distancia) ordenados de menor a mayor distancia y deja los que pasan el umbral
+    absoluto y además están a lo más `margen` del mejor. Si ni el mejor pasa el umbral, la consulta no tiene resultados
+    (el frontend muestra el estado vacío).
+    """
+    if not candidatos or candidatos[0][3] > umbral:
+        return []
+    limite = min(umbral, candidatos[0][3] + margen)
+    return [c for c in candidatos if c[3] <= limite]
+
+
 @router.get(
     "/api/categorias",
     response_model=ListaCategorias,
@@ -145,12 +157,7 @@ def buscar_dataset(
         logger.debug(f"Top {idx + 1}: {doc} | Distancia: {dist}")
     logger.debug("------------------\n")
 
-    umbral_maximo = UMBRAL_DISTANCIA # Depende del modelo de embeddings; se calibra con scripts/evaluate_model.py
-    validos = [
-        (id_actual, documento, meta, distancia)
-        for id_actual, documento, meta, distancia in zip(ids, documents, metadatas, distances)
-        if distancia <= umbral_maximo
-    ]
+    validos = filtrar_por_relevancia(list(zip(ids, documents, metadatas, distances)))
 
     conteos = obtener_conteos_descargas(db, [id_actual for id_actual, _, _, _ in validos])
     resultados_validos = [
